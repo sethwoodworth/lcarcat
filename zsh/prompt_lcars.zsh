@@ -1,9 +1,15 @@
 # LCARS swoop prompt — a switchable prompt that renders your prompt segments as an
-# LCARS bar: Style-B color chips (dark text on a color) finishing with the path as a
-# Style-A notch (accent text on black), framed by a swoop elbow + a round cap.
+# LCARS bar: color chips (dark text on their own accent) finishing with the path as a
+# label chip (the bar's accent as text, cut into black), framed by a swoop elbow +
+# a round cap.
 #
-# Nomenclature (see lcarcat): bar = colored cells, swoop = left elbow + stem,
-# cap = right round end, chip = labeled segment (Style B), notch = accent text on black (Style A).
+# Nomenclature (docs/lcars-design.md, "chip"): bar = colored cells, swoop = left elbow
+# + stem, cap = right round end. A CHIP is a labeled segment in a bar, of two kinds —
+# a COLOR chip is a solid segment in its own accent carrying a dark label (git, venv,
+# python, aws, error); a LABEL chip is the bar's own accent as text cut into black,
+# reserved for the frame's own title, which here is the path. NOTCH does not name a
+# chip: it is the one-column vertical accent stripe standing before a cap, and nothing
+# in this file draws one (lcarcat-kvp). The old Style-A / Style-B names are gone.
 #
 # Flat parts are terminal cells; only the curved ends (elbow/cap) are kitty images.
 # Depends on nothing from prompt.zsh. Toggle with:  lcarsprompt on | off | (toggle)
@@ -329,7 +335,7 @@ _lcars_git_seg() {
   print -rn -- "${branch}${ind:+ $ind}"
 }
 
-# ---- render one bar row of Style-B chips (text row) or blanks (other row) ---
+# ---- render one bar row of COLOR chips (text row) or blanks (other row) -----
 # args: alternating "text" "color" ... ; $LC_ROWMODE = text|blank
 # Chips ride on a 1-col black gap on either side; adjacent chips share (comb) a
 # single gap column, so N chips draw N+1 gaps. Width bookkeeping must match: see
@@ -473,7 +479,7 @@ _lcars_swoop_precmd() {
     local -i _cw=0 _i _n=$(( $#_chips / 2 ))
     for (( _i=1; _i<=$#_chips; _i+=2 )); do (( _cw += ${#_chips[_i]} )); done
     local -i _gw=0; (( _n > 0 )) && _gw=$(( _n + 1 ))
-    local -i _am=$(( 2 + ${#ptxt} + right_lead ))
+    local -i _am=$(( 1 + (_n > 0) + ${#ptxt} + right_lead ))
     return $(( (mid - left_lead - _cw - _gw - _am) < 0 ))
   }
 
@@ -500,8 +506,8 @@ _lcars_swoop_precmd() {
   fi
   unfunction _lcars_row_fits
 
-  # If still too narrow even with no chips, shorten the path notch.
-  local -i mid_floor=$(( mid - left_lead - right_lead - 2 ))  # cols available for ptxt (when chipless)
+  # If still too narrow even with no chips, shorten the path label chip.
+  local -i mid_floor=$(( mid - left_lead - right_lead - 1 ))  # cols available for ptxt (when chipless: 1 black gap)
   if (( $#chips == 0 && mid_floor < ${#ptxt} )); then
     if (( mid_floor >= 5 )); then
       ptxt=" ${${ptxt[2,-2]}:0:$(( mid_floor - 2 ))} "
@@ -510,11 +516,16 @@ _lcars_swoop_precmd() {
     fi
   fi
 
-  local -i amotif=$(( 2 + ${#ptxt} + right_lead ))     # black rule + accent col + notch + right lead-in
   local -i chipsw=0 i
   for (( i=1; i<=$#chips; i+=2 )); do (( chipsw += ${#chips[i]} )); done
   local -i nchips=$(( $#chips / 2 ))
   local -i gapw=0; (( nchips > 0 )) && gapw=$(( nchips + 1 ))   # N+1 combed gap cols
+  # A label chip is held off the chip beside it by TWO columns — [1 black][1 bar] — of
+  # which only the one nearer that chip is explicitly black (docs/lcars-design.md, "chip").
+  # With no chip beside it there is nothing to be held off: just the 1-col black gap, the
+  # bar fill already reads as the separation. Matches dashboard/segments.py chip_bar_before.
+  local -i labsep_bar=$(( nchips > 0 ))
+  local -i amotif=$(( 1 + labsep_bar + ${#ptxt} + right_lead ))  # black gap + bar col + label chip + pre-cap buffer
   local -i fill=$(( mid - left_lead - chipsw - gapw - amotif )); (( fill < 0 )) && fill=0
 
   # 3) Top swoop bar as two chrome lines. The curved ends are Unicode placeholders (real
@@ -527,18 +538,24 @@ _lcars_swoop_precmd() {
   # opaque at all rows so no seam fix is needed there — cap cells get black bg (default, -1)
   # so the arc's transparent corners show the terminal void, making the round shape visible.
   local -i lflat=$(( left_w - 1 )) rflat=-1
-  # bar row 0 (top): [left end] [left lead] chip colors blank + fill + blank notch + [right lead] [right end]
+  # bar row 0 (top): [left end] [left lead] blank chips + fill + blank label chip + [right lead] [right end]
+  # The label chip spans the full height of the bar, so this row is black across its width too.
   _lc_ph "$left_id" 0 "$left_w" "$lflat"; _lc_bg "$_LC_O"; _lc_sp "$left_lead"
   LC_ROWMODE=blank _lcars_chips "${chips[@]}"
   _lc_bg "$_LC_O"; _lc_sp "$fill"
-  _lc_blk; _lc_sp 1; _lc_bg "$_LC_O"; _lc_sp 1; _lc_blk; _lc_sp "${#ptxt}"
+  _lc_blk; _lc_sp 1
+  (( labsep_bar )) && { _lc_bg "$_LC_O"; _lc_sp 1 }
+  _lc_blk; _lc_sp "${#ptxt}"
   _lc_bg "$_LC_O"; _lc_sp "$right_lead"; _lc_rst
   _lc_ph "$right_id" 0 "$right_w" "$rflat"; print
-  # bar row 1 (bottom): [left end] [left lead] Style-B chips + fill + Style-A path notch + [right lead] [right end]
+  # bar row 1 (bottom): [left end] [left lead] color chips + fill + path label chip + [right lead] [right end]
+  # The label chip is the bar's accent as TEXT on black; ptxt carries its 1-col black padding.
   _lc_ph "$left_id" 1 "$left_w" "$lflat"; _lc_bg "$_LC_O"; _lc_sp "$left_lead"
   LC_ROWMODE=text _lcars_chips "${chips[@]}"
   _lc_bg "$_LC_O"; _lc_sp "$fill"
-  _lc_blk; _lc_sp 1; _lc_bg "$_LC_O"; _lc_sp 1; _lc_blk; _lc_fg "$_LC_O"; print -n -- "$ptxt"
+  _lc_blk; _lc_sp 1
+  (( labsep_bar )) && { _lc_bg "$_LC_O"; _lc_sp 1 }
+  _lc_blk; _lc_fg "$_LC_O"; print -n -- "$ptxt"
   _lc_bg "$_LC_O"; _lc_sp "$right_lead"; _lc_rst
   _lc_ph "$right_id" 1 "$right_w" "$rflat"; print
 

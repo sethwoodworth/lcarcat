@@ -87,7 +87,7 @@ computes can go anywhere.
 ## Rendering pipeline overview
 
 ```
-[elbow image] → [Style-B chips] → [orange fill] → [Style-A notch] → [2 bar-color cols] → [cap image]
+[elbow image] → [color chips] → [orange fill] → [path label chip] → [2 bar-color cols] → [cap image]
 ```
 
 Drawn by `_lcars_swoop_precmd`, the middle of the three precmd hooks (see Hook ordering above). Two chrome lines (bar row 0 and row 1) are emitted as print statements with trailing newlines. The input line is set in `$PROMPT` as a third image row (the elbow's stem stub + inner fillet).
@@ -100,9 +100,9 @@ The bar is 2 rows tall. Both rows span `$COLUMNS`. Left to right:
 
 1. **Elbow image** (`_LCARS_ELBOW` = 5 cols × 3 rows) — Unicode placeholder cells, grid rows 0 and 1 on the bar rows, grid row 2 on the input line
 2. **Left lead** — bar-color cells before chips (0 for elbow; 2 for cap-on-left variant)
-3. **Style-B chips** — labeled color segments with combed 1-col black gaps
+3. **Color chips** — labeled segments in their own accent, with combed 1-col black gaps
 4. **Fill** — orange bar cells to fill remaining width
-5. **Style-A notch** — `[1-col black rule][1-col accent][black notch: path text]`
+5. **Path label chip** — `[1-col black gap][1-col bar color, only when chips precede it][black chip: path text in the bar's accent]`
 6. **Right lead** — bar-color cells before the cap (0 for elbow; 2 for cap)
 7. **Cap image** (`_LCARS_CAP` = 2 cols × 2 rows) — Unicode placeholder cells
 
@@ -110,7 +110,7 @@ The bar is 2 rows tall. Both rows span `$COLUMNS`. Left to right:
 
 ```
 mid = COLUMNS - left_w - right_w
-amotif = 2 + len(path_text) + right_lead    # black rule + accent col + notch + right lead-in
+amotif = 1 + (nchips > 0) + len(path_text) + right_lead   # black gap + bar col + label chip + pre-cap buffer
 gapw = nchips + 1                           # N+1 combed gap cols for N chips
 fill = mid - left_lead - chipsw - gapw - amotif
 ```
@@ -147,7 +147,7 @@ Sends PNG bytes base64-encoded inline. Called once at enable time and after cell
 
 ---
 
-## Style-B chips
+## Color chips
 
 `_lcars_chips` takes alternating `(text, color)` pairs. Chips ride on combed 1-col black gaps: N chips draw N+1 gaps (leading gap + trailing gap that combs with the next chip's leading gap). Width bookkeeping must match: `gapw = nchips + 1`.
 
@@ -172,7 +172,7 @@ When `$COLUMNS` is too small to render all chips in one row, chips are dropped i
 4. Venv chip
 5. Git-branch chip
 
-If no chips remain and the path notch still overflows, `ptxt` is truncated to fit. Below ~5 available cols the notch collapses to ` ~ ` and the bar degrades to elbow + fill + cap.
+If no chips remain and the path label chip still overflows, `ptxt` is truncated to fit. Below ~5 available cols it collapses to ` ~ ` and the bar degrades to elbow + fill + cap.
 
 This is purely a display decision made each `precmd` using `$COLUMNS` — no state is stored. Widening the pane restores all chips on the next prompt.
 
@@ -180,13 +180,17 @@ This is purely a display decision made each `precmd` using `$COLUMNS` — no sta
 
 ---
 
-## Style-A notch (path chip)
+## The path label chip
+
+The cwd is the prompt's own title — the same role a panel title plays on the dashboard — so it is a **label chip**: the bar's own accent as text, cut into black, never a color chip. See `docs/lcars-design.md`, "chip".
 
 ```
-[1-col black rule] [1-col bar-color col] [black notch: path in bar color]
+[1-col black gap] [1-col bar color — only when a chip precedes it] [black chip: " path " in the bar color]
 ```
 
-The path is rendered as `" $cwd "` in the bar's own accent color (`_LC_O`) on a black background. `amotif` in the fill calculation accounts for these 3 fields.
+The path is rendered as `" $cwd "` in the bar's own accent color (`_LC_O`) on a black background; the spaces are the required column of black padding on each side, so the letters never touch the bar fill. It spans both bar rows (row 0 is black across the same width), sits on the **cap side** — which here is the right, because the elbow is on the left — and is followed directly by the 2-col pre-cap buffer with no gap between, since the chip is already black.
+
+The separation from the chip beside it is two columns, `[1 black][1 bar color]`, of which only the one nearer that chip is explicitly black. With no chip beside it there is nothing to hold it off, so only the black gap is drawn and the bar fill provides the rest — this is `labsep_bar` in the renderer, and it matches `chip_bar_before` in `dashboard/segments.py`. `amotif` in the fill calculation accounts for these fields.
 
 ---
 
