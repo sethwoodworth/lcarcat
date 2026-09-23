@@ -187,7 +187,7 @@ local function make_callbacks(fb)
     end,
 
     -- OSC 7 carries an absolute path. Shorten $HOME to "~" via fnamemodify
-    -- rather than a hardcoded prefix, so the hole chip stays correct for any
+    -- rather than a hardcoded prefix, so the label chip stays correct for any
     -- user on any machine.
     on_cwd = function(path)
       if state.rec then state.rec.cwd = vim.fn.fnamemodify(path, ":~") end

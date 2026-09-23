@@ -171,14 +171,21 @@ so a block header and the standalone kitty prompt read as one system:
 [elbow][blk][chip][blk][chip][blk] ... bar fill ... [~/cwd][2 bar cols][cap]
 ```
 
-Colored chips are **left-aligned** from the elbow; each chip's trailing black
+**Color chips** are **left-aligned** from the elbow; each chip's trailing black
 gap combs with the next one's leading gap, so N chips draw N+1 gaps (the same
-rule as `_lcars_chips` in zsh). The cwd is a **hole chip** punched in the right
-end of the bar: black on both rows, Normal-colored text, never dropped — it is
-the block's address.
+rule as `_lcars_chips` in zsh).
+
+The cwd is a **label chip** — the bar's own accent as *text*, cut into black,
+spanning both bar rows with a column of black padding each side. It is the
+block's own title, which is why it is never dropped and why it is not a color
+chip: a reading, a count or a state is a color chip, a name is not. It sits on
+the **cap side** with the 2-col pre-cap buffer directly after it and no gap
+between, because the chip is already black. The accent follows block state via
+`LcarsTermLabel` / `LcarsTermLabelLive`, so the title wears whatever colour the
+bar is wearing. See `docs/lcars-design.md`, "chip".
 
 `on_cwd` collapses `$HOME` to `~` with `fnamemodify(path, ":~")` rather than a
-hardcoded prefix, so the hole chip stays correct for any user on any machine.
+hardcoded prefix, so the label chip stays correct for any user on any machine.
 
 ### Footer: what the block did
 
@@ -213,7 +220,7 @@ the loud treatment is ever wanted back.
 
 `header_chips()` has no width limit of its own, and a full set (branch + three
 git-state chips + venv + py + aws) overruns a default 60-column bar once the
-cwd hole chip has taken its share. `frame_renderer.fit_chips` sheds whole
+cwd label chip has taken its share. `frame_renderer.fit_chips` sheds whole
 groups, lowest value first — `aws, awsdep, py, gitstate, venv, git` —
 mirroring the swoop bar's own drop order in `prompt_lcars.zsh`. Kinds not in
 that list shed after them; untagged chips (`block_demo`'s fixed lists) shed

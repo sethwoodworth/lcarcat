@@ -52,6 +52,13 @@ local function stem_hl(state)
   return "LcarsTermBar"
 end
 
+-- The label chip is the bar's accent as TEXT on black, so it tracks whatever
+-- accent the bar is wearing. Same "failed renders as done" rule as frame_hl.
+local function label_hl(state)
+  if state == "live" then return "LcarsTermLabelLive" end
+  return "LcarsTermLabel"
+end
+
 -- ── asset color per state ─────────────────────────────────────────────────
 
 -- Elbow/cap image color per state. "failed" matches "done" for the same reason
@@ -142,16 +149,16 @@ function M.chips_width(chip_list)
   return w
 end
 
--- chips_avail: columns left for colored chips on the header bar, once the
--- elbow overlap, the pre-cap buffer and the right-aligned cwd hole chip have
--- taken their share. The hole chip is never dropped — it is the block's
--- address — so it is charged against the budget rather than competing for it.
+-- chips_avail: columns left for COLOR chips on the header bar, once the elbow
+-- overlap, the pre-cap buffer and the cap-side cwd label chip have taken their
+-- share. The label chip is never dropped — it is the block's own title — so it
+-- is charged against the budget rather than competing for it.
 function M.chips_avail(bw, cwd)
   local avail = (bw - CAP_W) - (ELBOW_W - 1)     -- cap_x - bar_x0
   avail = avail - 1                              -- bar_x0 sits under the elbow's last col
   avail = avail - 2                              -- pre-cap buffer: 2 bare bar cols
   if cwd and cwd ~= "" then
-    avail = avail - (#cwd + 2) - 1               -- hole chip + 1 bar-col separator
+    avail = avail - (#cwd + 2) - 1               -- label chip + 1 bar-col separator
   end
   return avail
 end
@@ -226,24 +233,29 @@ local function chip_run(buf, ns, r_text, r_blank, x0, chip_list)
   return c
 end
 
--- header_chips: colored chips LEFT-aligned from the elbow, cwd hole chip
+-- header_chips: colour chips LEFT-aligned from the elbow, cwd label chip
 -- RIGHT-aligned before the cap — the same arrangement as the zsh swoop bar
 -- ("chips + fill + path notch"), so a block header and the standalone prompt
 -- read as one system.
 --
---   [elbow][black][chip_1][black][chip_2][black] ...fill... [hole][2 bar cols][cap]
+--   [elbow][black][chip_1][black][chip_2][black] ...fill... [label][2 bar cols][cap]
 --
--- chip_list entries: { label, hl_group, drop_group? }. The hole chip is a hole
--- punched in the bar: black on both rows with Normal-colored text, hence no
--- color of its own.
-local function header_chips(buf, ns, r_top, r_text, bar_x0, cap_x, chip_list, cwd)
+-- chip_list entries: { label, hl_group, drop_group? }. The cwd is a LABEL chip:
+-- the bar's own accent as text, cut into black, so it reads as the block's name
+-- rather than as one more reading among the colour chips. It spans both bar
+-- rows, carries a column of black padding each side (the spaces in `label`),
+-- and sits on the cap side with the 2-col pre-cap buffer directly after it —
+-- no gap between, because the chip is already black.
+-- → docs/lcars-design.md, "chip".
+local function header_chips(buf, ns, r_top, r_text, bar_x0, cap_x, chip_list, cwd, state)
   chip_run(buf, ns, r_text, r_top, bar_x0 + 1, chip_list)
 
   if cwd and cwd ~= "" then
     local label = " " .. cwd .. " "
+    local lhl = label_hl(state)
     local h = cap_x - 2 - #label                 -- pre-cap buffer: 2 bare bar cols
-    overlay_at(buf, ns, r_top,  h, string.rep(" ", #label), "Normal")
-    overlay_at(buf, ns, r_text, h, label, "Normal")
+    overlay_at(buf, ns, r_top,  h, string.rep(" ", #label), lhl)
+    overlay_at(buf, ns, r_text, h, label, lhl)
   end
 end
 
@@ -273,7 +285,7 @@ end
 
 -- render_header: 3 rows.
 --   row+0: bar fill (elbow image placeholder + bar + vcap placeholder cols uncolored)
---   row+1: bar fill + chips (left) + cwd hole chip (right); vcap spans rows 0-1
+--   row+1: bar fill + colour chips (left) + cwd label chip (cap side); vcap spans rows 0-1
 --   row+2: stem stub (hl) + command text
 function M.render_header(buf, row, rec, opts)
   local ns  = opts.ns or ns_default
@@ -300,7 +312,7 @@ function M.render_header(buf, row, rec, opts)
 
   if (rec.chips and #rec.chips > 0) or (rec.cwd and rec.cwd ~= "") then
     local shown = M.fit_chips(rec.chips, M.chips_avail(bw, rec.cwd))
-    header_chips(buf, ns, row, row + 1, bar_x0, cap_x, shown, rec.cwd)
+    header_chips(buf, ns, row, row + 1, bar_x0, cap_x, shown, rec.cwd, rec.state)
   end
 
   -- Stem stub on row+2
