@@ -172,7 +172,9 @@ When `$COLUMNS` is too small to render all chips in one row, chips are dropped i
 4. Venv chip
 5. Git-branch chip
 
-If no chips remain and the path label chip still overflows, `ptxt` is truncated to fit. Below ~5 available cols it collapses to ` ~ ` and the bar degrades to elbow + fill + cap.
+If no chips remain and the path label chip still overflows, `ptxt` is truncated to fit; at its narrowest it collapses to ` ~ `.
+
+**14 columns is the floor, and the bar does not defend it.** The fixed parts — 5-col elbow, 1-col black gap, ` ~ `, 2-col pre-cap buffer, 2-col cap — come to 13, and `fill` is clamped at 0 rather than anything being dropped, so below 14 columns the row is emitted wider than `$COLUMNS` and wraps. That is accepted, not handled: a shell that narrow is not a case this prompt serves. Verified exact at every width from 14 up.
 
 This is purely a display decision made each `precmd` using `$COLUMNS` — no state is stored. Widening the pane restores all chips on the next prompt.
 
