@@ -14,9 +14,9 @@ See `README.md` for nomenclature.
   `-mirror` twins (stem on the right), the `cap-right`/`cap-left` round caps, and legacy wide
   `swoop-top/bottom`. Recolor/resize via flags.
 - **Cell-based LCARS prompt** — `zsh/prompt_lcars.zsh`: bar = colored terminal cells, only
-  the elbow + cap are images. **Style-B chips** with combed 1-col gaps — error (red, no glyph),
+  the elbow + cap are images. **Color chips** with combed 1-col gaps — error (red, no glyph),
   venv (lilac), python (sky), and git (gold **branch** + `NN-WORD` chips: `NN-STAGED`/
-  `NN-MODIFIED`/`NN-UNTRACKED`) — plus the path as a **Style-A notch** on the bottom bar row.
+  `NN-MODIFIED`/`NN-UNTRACKED`) — plus the path as a **label chip** on the bottom bar row.
   Input on the **stem** (orange bg cell + space, no symbol; continued via `PROMPT2`). Commands
   are bracketed by dim scrollback lines with a **1-col LED cell** (sky start / green-ok /
   red-fail) carrying `STARDATE <JDN>` + UTC datetime + duration. Toggle `lcarsprompt on|off`;
@@ -54,7 +54,17 @@ See `README.md` for nomenclature.
 - **Block-letter labels** — `generate/gen_block_text.py` bakes a label in Antonio at bar height,
   which a terminal cell cannot do, and the dashboard sets every frame and panel title in it.
 
-## Retired (built, then found unbuildable)
+## Won't build (and why)
+
+Things that were built or attempted and then shown to be impossible, kept here so the
+reasoning is not rediscovered.
+- **Swoop bars in scrollback do not survive a width change** — and cannot. A bar drawn at one
+  width keeps it: scrollback is immutable text and a shell cannot repaint a prompt it has
+  already emitted, so after a resize every earlier bar has the wrong fill and the wrong chip
+  set. Not an image problem — the flat cell bar is wrong by the same amount; the elbow and cap
+  only make it legible. Unicode placeholders fixed the *scrolling* case and cannot touch this
+  one. It is a structural reason the terminal frame moved into nvim, where `terminal_frame`
+  repaints from its block records on `VimResized`/`WinResized`. → `docs/zsh-prompt.md`
 
 - **Split-aware double swoop** — the prompt read its pane's `neighbors` from `kitty @ ls`
   (cached; refreshed on first prompt + `SIGWINCH`) and drew an elbow on every side that abuts
@@ -71,17 +81,10 @@ See `README.md` for nomenclature.
 
 ## Pending / ideas
 
-- **Split resize reflows stale swoop images** — opening/closing a vsplit reflows the pane, but
-  the elbow/cap PNGs already drawn on *previous* prompts don't move with their (now-shifted)
-  text: kitty graphics placed with `a=T` are anchored to a cursor cell at draw time, not
-  re-laid-out on resize, so old bars end up with elbows/caps in the wrong columns until those
-  lines scroll away. The current prompt redraws correctly on the *next* prompt (pane detection
-  refreshes on `SIGWINCH`); only scrollback history is affected. May not be cheaply fixable —
-  options to explore: clear/redraw graphics on `WINCH`, use unicode placeholders, or accept it.
 - `RPROMPT`-anchored **cap** on the **input line** (today only the bar rows carry the cap).
 - **Pill element** — a segment with a round cap on *both* ends, as a discrete widget (e.g. a
   status badge). Previewed in `demos/timestamps_preview.sh`; not yet built in zsh.
-- **Style B** inter-segment gap: done as combed **1-col** black gaps. A true sub-cell (1px)
+- **Chip** inter-segment gap: done as combed **1-col** black gaps. A true sub-cell (1px)
   gap is still impossible on a character grid (won't fix).
 - **2-row Pillow label words** (Impact/condensed font baked to PNG) for block-letter labels.
 - **Side command panel** navigating scrollback (capture commands in `preexec` → overlay
@@ -123,7 +126,7 @@ See `README.md` for nomenclature.
     `chrome.width()`. Still to verify: the gutter growing mid-session as line count crosses a
     digit boundary (does it fire `OptionSet numberwidth`? may need a cheaper poll).
   - **TODO — chip backgrounds for the bar segments.** Give each top- and bottom-bar
-    segment its own LCARS chip background (like the prompt's Style-B chips) with
+    segment its own LCARS chip background (like the prompt's color chips) with
     black gaps between. Right now the bottom bar's `branch` and `filename` share one
     periwinkle field and blend together; distinct chip bg colors (and combed 1-col
     gaps) would separate them the way the kitty tab pills and prompt chips do.

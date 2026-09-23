@@ -138,26 +138,29 @@ reads as a self-contained button/badge, so it suits a discrete widget rather tha
 prompt bar. **Not yet implemented in the zsh prompt** (previewed in `demos/timestamps_preview.sh`).
 
 ### chip
-A labeled **segment** within a bar. A chip is where information lives. Two styles:
+A labeled **segment** within a bar. A chip is where information lives. Two kinds, and the
+difference is what the label sits on:
 
-- **Style A — notch chip** (label *in the bar color*, on black).
-  Words are cut into the bar as a **black notch** with the text drawn in the bar's own
-  accent color. By convention a Style-A chip only appears at the **far right** of a bar,
-  introduced by the motif `[1-col black rule][1-col accent][black notch: words]`.
+- **Color chip** (dark text on its own accent).
+  A solid segment in an accent different from the bar's, carrying a dark label. Chips of
+  different accents sit side by side to read as distinct fields, each preceded and followed
+  by a 1-col black gap. A reading, a count or a state is a color chip.
 
-- **Style B — color chip** (dark text on a color).
-  A solid colored segment (a different accent than the bar) with the label in **dark/black**
-  text. Chips of different accents sit side by side to read as distinct fields, and can be
-  **right-justified** within the chip.
+- **Label chip** (the bar's accent as text, cut into black).
+  The chip's cells are the LCARS void and the letters are the bar's own accent, so the label
+  reads as cut **into** the bar rather than printed on it. Reserved for a frame or panel's
+  **own title** — the most assertive thing in the bar, never ambient decoration. It takes the
+  end of the bar *away from the elbow* (the cap side), spans the bar's full height, and keeps
+  a column of black padding either side of the label.
 
-**Text alignment (both styles):** horizontally **right-aligned** by convention. Vertically a
-label can sit on the **top**, **middle**, or **bottom** row of the bar — **generally bottom**.
-(The prompt draws a 2-row bar and puts both the Style-B chip labels and the Style-A path notch
-on the bottom row.)
+**Text alignment:** chips are laid out as a group ending at the bar's cap side; cell-text
+labels generally sit on the bottom row of a 2-row bar. The prompt draws a 2-row bar and puts
+both the color-chip labels and the path label chip on the bottom row.
 
 ### notch
-A black inset carved into a bar (used by Style-A chips) so accent-colored text can be read
-against black rather than against the bar fill.
+The one-column vertical accent stripe standing in a bar just before a cap, held apart by
+black — a tick mark closing the bar, and the only place a single isolated column of accent is
+allowed. It is a property of the **cap**, not a kind of chip.
 
 ## Terminology cheat-sheet
 
@@ -198,8 +201,8 @@ Run any demo directly, e.g. `bash demos/prompt_preview.sh` (they read from `asse
 
 ## Prompt reference
 
-The layout above, in detail. Left to right: **elbow** → **Style-B chips** → orange
-**fill** → **Style-A path notch** → 2 bar-color cols → **cap**. Chips ride combed 1-col black
+The layout above, in detail. Left to right: **elbow** → **color chips** → orange
+**fill** → **path label chip** → 2 bar-color cols → **cap**. Chips ride combed 1-col black
 gaps and appear only when relevant:
 
 - **error** — exit code, red chip (color alone signals failure; no glyph).
@@ -208,7 +211,7 @@ gaps and appear only when relevant:
 - **git** — a gold **branch** chip plus one gold **`NN-WORD`** chip per non-empty state:
   `NN-STAGED`, `NN-MODIFIED`, `NN-UNTRACKED` (full words, zero-padded counts).
 
-The **path** rides the bottom bar row as the Style-A notch; the input line sits below on the
+The **path** rides the bottom bar row as the label chip; the input line sits below on the
 **stem** (an orange background cell + space, no prompt symbol), continued on multi-line input
 via `PROMPT2`.
 

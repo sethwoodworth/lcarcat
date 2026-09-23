@@ -178,6 +178,16 @@ If no chips remain and the path label chip still overflows, `ptxt` is truncated 
 
 This is purely a display decision made each `precmd` using `$COLUMNS` — no state is stored. Widening the pane restores all chips on the next prompt.
 
+### Resizing does not fix the prompts already in scrollback
+
+**And it never will, in zsh.** A bar drawn at one width keeps that width forever: scrollback is immutable text, and a shell has no way to repaint a prompt it has already emitted. Change the pane width and every earlier bar is wrong — fill computed for the old width, chips dropped against the old budget — which shows up as a mangled doubled bar with black notches cut through the periwinkle.
+
+It is tempting to blame the elbow and cap images, and easy to confirm they are not the cause: the flat bar is terminal cells and is wrong by exactly the same amount. The images only make the damage legible. Unicode placeholders (see above) fixed the *scrolling* case, where a cursor-anchored image stayed pinned while its text scrolled away; they cannot fix the *width* case, because there is nothing wrong with where the image sits — the text around it was computed for a different terminal.
+
+Only the current prompt redraws correctly, which is why this is easy to miss outside a screenshot.
+
+**This is the structural reason the terminal frame moved into nvim.** `lcars.terminal_frame` keeps the block records and repaints from them on `VimResized`/`WinResized`, so history re-renders at the new width instead of being frozen at the old one. A shell prompt cannot do that; an editor that owns its buffer can.
+
 **Implementation:** `_lcars_swoop_precmd` builds six named arrays (`chips_err`, `chips_venv`, `chips_py`, `chips_aws`, `chips_branch`, `chips_state`) and assembles them into `chips` via a nested-if trim loop with an inline `_lcars_row_fits` helper.
 
 ---

@@ -18,11 +18,11 @@ LCARS chrome is split into two kinds of pieces:
 ## Terminology
 
 ```
-  swoop                       chip (B)      chip (B)          fill        chip (A)    cap
+  swoop                    color chip    color chip          fill      label chip    cap
  ┌──╮ ┌──────────────────────────────────────────────────────────────────────────────╮
  │  │ │ ███ venv ███ py 3.11 ███ ······· orange bar ······· ███▏black▕ ~/PROJ ▕███    ◗│
  │  │ └──────────────────────────────────────────────────────────────────────────────╯
- │  │   ← stem                                                        notch ↑
+ │  │   ← stem                                        (no notch drawn here — see cap)
  │  •  nested content (input line, timestamps) sits beside the stem
 ```
 
@@ -34,11 +34,11 @@ LCARS chrome is split into two kinds of pieces:
 | stem | 1-cell-wide vertical drop from the elbow | Terminal cells |
 | cap | Right half-round end cap | PNG |
 | pill | Segment capped on both ends (not yet implemented in zsh) | Cells + 2 caps |
-| chip | Labeled segment in a bar | Terminal cells |
-| notch | Black inset holding accent text (Style-A chip) | Terminal cells |
+| chip | Labeled segment in a bar: a *color* chip or a *label* chip | Terminal cells |
+| notch | One-column accent stripe standing before a cap | Terminal cells |
 
 ### bar
-Full-width, dynamic to `$COLUMNS`; 2 rows tall by convention. The bar is the canvas that chips, notches, and caps sit on.
+Full-width, dynamic to `$COLUMNS`; 2 rows tall by convention. The bar is the canvas that chips, notches and caps sit on.
 
 ### swoop / elbow
 The L-corner where a horizontal bar turns into a vertical stem. Two variants: **top swoop** (bar on top, stem descends) and **bottom swoop** (vertical mirror).
