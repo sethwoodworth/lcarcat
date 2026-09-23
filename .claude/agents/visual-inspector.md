@@ -26,6 +26,26 @@ which have changed before. This file previously asserted 38×76 as fixed truth;
 every capture in `test/screenshots/` is in fact 19×38, and an inspection that
 trusted the stale numbers reported a real feature as missing.
 
+## Before any column number: is there more than one kitty pane in this image?
+
+`crop_grid.py` resolves `--col/--row` against **one** lattice with one origin.
+Adjacent kitty panes do **not** share a lattice — kitty gives each pane whole
+cells and puts the leftover sub-cell pixels between them, so every pane but the
+top-left one starts at its own origin, offset by a fraction of a cell. Measured:
+9px and 14px of a 19px cell, at window widths 10px apart.
+
+So if the capture shows two or more kitty panes side by side or stacked (look for
+a black seam running the full height or width of the image, with content on both
+sides), **any column or row number you report for a pane other than the top-left
+one is wrong**, and wrong by a fraction of a cell — the crop will straddle two
+cells rather than land on one. Say so in your answer rather than reporting a
+number: *"this capture has two kitty panes; cell indices are only valid for the
+left one."*
+
+nvim's own splits inside a single kitty pane are **not** affected — nvim owns
+that pane's grid and every nvim window shares it. That is the usual case for
+chrome, block-frame and split captures.
+
 **Verify the cell size once per image before answering an alignment question.**
 Take any element whose width in cells you know from the parent's prompt (a chip
 of N characters, a 5-cell elbow, a 2-cell cap), measure its pixel width, and

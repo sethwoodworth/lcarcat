@@ -48,6 +48,31 @@ Three coordinate systems appear in the tools. Keep them straight:
 
 The pixel tool (`analyze_gutter_cells.py`) works in device pixels, anchored to the terminal content top. The semantic tool (`get_cell_grid.py`) works in cell rows, anchored to row 0 of the terminal buffer. Both skip the same number of rows at the bottom by default (1 for the nvim statusline).
 
+### The one-lattice assumption — kitty splits break it
+
+**Every pixel→cell tool here (`overlay_grid.py`, `crop_grid.py`, `analyze_gutter_cells.py`, `analyze_left_edge.py`) assumes the whole screenshot is one cell lattice: a single origin plus a uniform cell size.** That assumption holds for exactly one situation, which is also the only situation the capture scripts produce:
+
+> **One kitty pane, filling the window.** Then cell (0,0) is at pixel (0,0), the cell size is uniform, and any remainder pixels land at the right and bottom edges.
+
+It is false the moment the capture contains **more than one kitty window (pane)**. Measured against a live kitty on 2026-09-11 (`lcarcat-qbg`) — same vertical split, three OS window widths, 19×38px cells:
+
+```
+1700px wide   gap 10px (0.53 cell)   pane-2 lattice offset  9px   MISALIGNED
+1705px wide   gap 15px (0.79 cell)   pane-2 lattice offset 14px   MISALIGNED
+1710px wide   gap 20px (1.05 cell)   pane-2 lattice offset  0px   aligned
+```
+
+Stacked splits behave identically: panes of exactly 28.000 rows separated by a 21px gap and offset by 21px of a 38px row. kitty gives each pane a whole number of **cells**, then splits the leftover sub-cell pixels — roughly half into the inter-pane gap, half to the far edge. Alignment happens only when that arithmetic lands on a multiple of the cell size, which is a coincidence and not a rule. Do not generalise from a capture that happens to line up; the first measurement taken of this was the aligned case and it nearly established the opposite conclusion.
+
+**The failure is silent and looks like a rendering bug.** Only the top-left pane has origin (0,0). Overlay one grid across a split capture and every other pane is labelled with cell indices that are off by a *fraction* of a cell, so the grid lines cut through glyphs instead of between them. Nothing errors; the numbers are simply wrong.
+
+**Rules:**
+
+1. **Do not run `overlay_grid.py` or `crop_grid.py` on a capture containing kitty splits.** Their output is not merely approximate there, it is wrong.
+2. **nvim windows inside one kitty pane are fine.** nvim owns that pane's grid, so all of its splits, separators and floats share one lattice exactly. This is the common case — all chrome, block-frame and split testing lives here.
+3. **For a genuinely multi-pane question, use `get_cell_grid.py`.** It reads `kitty @ get-text --ansi` for a *named* window (`--window N`), so it is the per-window cell model and the question of cross-pane alignment never arises.
+4. **If you must inspect pixels in a non-first pane,** capture that pane alone, or derive its origin by measurement (fill the pane with a solid color and find its bounding box) and pass `--term-left/--term-top` explicitly. Per-pane support is tracked in `lcarcat-bc1`.
+
 ---
 
 ### test/analyze_gutter_cells.py
@@ -165,6 +190,8 @@ python3 test/overlay_grid.py input.png output.png \
 ```
 
 All defaults are set to these values. With fullscreen launch and `placement_strategy top-left`, cell (0,0) is always at pixel (0,0) — no partial-cell leading gap. The screenshot harness (`screenshot_harness.sh launch`) uses `--start-as=fullscreen` to ensure this.
+
+**That holds for a single kitty pane only.** If the capture contains a kitty split, only the top-left pane starts at (0,0) — every other pane has its own origin, offset by a sub-cell amount, and this tool will label them wrongly without erroring. See [The one-lattice assumption](#the-one-lattice-assumption--kitty-splits-break-it) above; use `get_cell_grid.py --window N` for multi-pane questions.
 
 **Cell dimensions are font-specific.** The defaults (19×38 device px) are calibrated for Fantasque Sans Mono at `font_size 18`. If the font family or size changes, recalibrate via CSI 16t (`ESC[16t` → reply `ESC[6;<height>;<width>t`) or use the `--socket` flag (tracked in `lcarcat-1la`). Pass `--cellw`/`--cellh` explicitly when running outside the test harness or after a font change.
 

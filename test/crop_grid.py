@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Crop a screenshot to a cell-grid region and optionally zoom it up.
 
+SINGLE KITTY PANE ONLY. --col/--row are resolved against ONE lattice anchored at
+--term-left/--term-top. Adjacent kitty panes do not share a cell lattice (each
+gets whole cells, and the leftover sub-cell pixels go between them), so on a
+split capture every pane but the top-left one is offset by a fraction of a cell
+and this tool will crop the wrong region without erroring. nvim splits inside one
+kitty pane are fine — nvim owns that grid. See docs/test-tools.md, lcarcat-qbg;
+per-pane support is lcarcat-bc1.
+
 Usage:
   crop_grid.py <input.png> <output.png>
     --col C      left cell column (0-indexed)

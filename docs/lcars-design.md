@@ -194,6 +194,43 @@ Maximum ~5 colors, each semantically assigned. Every color means something speci
 - **Display panels** (read-only, status, output): periwinkle structural color
 - Active split border: orange; inactive: muted periwinkle
 
+### 11. No shape crosses a kitty pane boundary
+**Each kitty pane is its own cell lattice.** kitty gives a pane a whole number of
+cells and then splits the leftover sub-cell pixels — roughly half into the gap
+between the panes, half to the far edge. So every pane but the top-left one has
+its own grid origin, offset from its neighbour's by a fraction of a cell, and
+that fraction changes continuously as the window is resized. Measured against a
+live kitty (`lcarcat-qbg`): at OS-window widths 1700/1705/1710px the second
+pane's lattice offset was 9px, 14px, then 0px of a 19px cell. The 0px case is a
+coincidence, not a rule — do not generalise from a split that happens to line up.
+
+Two things follow, and they are structural, not cosmetic:
+
+- **A shape cannot be continued from one pane into the next.** Pane A's mirrored
+  elbow meeting pane B's elbow over the divider — the *double swoop* — is not
+  merely expensive to compute, it is unbuildable in the general case: the two
+  halves are separated by a seam of changing sub-cell width, so they never meet
+  and the joint can never be specified in cells. This is very likely the real
+  reason the zsh prompt's split-swoop "never fully drew the right-edge
+  stem/fillet". → `docs/zsh-prompt.md`
+- **The inter-pane gap cannot carry LCARS.** It is a sliver of varying width
+  plus a border line, not a cell. No elbow, cap, stem or block of structural
+  colour can live there; "make the kitty border one cell of periwinkle" is not
+  expressible. Whatever weight `lcarcat-cg7` settles on is a pixel choice and
+  will align to neither pane's grid.
+
+**nvim is the exact opposite.** It owns one terminal grid, so every nvim window
+shares one lattice exactly and a separator is exactly one cell. The two
+renderers can share a *grammar* but never cell-level geometry — which is the
+argument for per-pane, self-framing grammars: each pane frames itself inside its
+own grid and nothing has to line up across a boundary, so the same rules survive
+in both. **Any grammar that needs continuity across a boundary works in nvim and
+cannot work in kitty.**
+
+The same lattice fact breaks the pixel→cell test tools on split captures; the
+tooling half of it is in
+[`docs/test-tools.md`](test-tools.md#the-one-lattice-assumption--kitty-splits-break-it).
+
 ---
 
 ## Glyph kit

@@ -13,12 +13,6 @@ See `README.md` for nomenclature.
   `elbow-top/bottom` left caps (rounded corner + stem + inner fillet), their horizontal
   `-mirror` twins (stem on the right), the `cap-right`/`cap-left` round caps, and legacy wide
   `swoop-top/bottom`. Recolor/resize via flags.
-- **Split-aware double swoop** — the prompt reads its pane's `neighbors` from `kitty @ ls`
-  (cached; refreshed on first prompt + `SIGWINCH`) and draws an elbow on every side that abuts
-  another pane, a round cap on the outer side. Adjacent panes' elbows meet over the (orange)
-  kitty border → a double swoop across a vsplit. `_LCARS_STEM_SIDE` sets a solo pane's elbow
-  side. Input stays left; `PROMPT2`'s stem only continues when there's a left elbow. Known
-  issue: images on prior prompts don't reflow on split resize (see *Pending*).
 - **Cell-based LCARS prompt** — `zsh/prompt_lcars.zsh`: bar = colored terminal cells, only
   the elbow + cap are images. **Style-B chips** with combed 1-col gaps — error (red, no glyph),
   venv (lilac), python (sky), and git (gold **branch** + `NN-WORD` chips: `NN-STAGED`/
@@ -59,6 +53,21 @@ See `README.md` for nomenclature.
   and the rest of what kitty allows there, is in `docs/kitty-tab-bar.md`.
 - **Block-letter labels** — `generate/gen_block_text.py` bakes a label in Antonio at bar height,
   which a terminal cell cannot do, and the dashboard sets every frame and panel title in it.
+
+## Retired (built, then found unbuildable)
+
+- **Split-aware double swoop** — the prompt read its pane's `neighbors` from `kitty @ ls`
+  (cached; refreshed on first prompt + `SIGWINCH`) and drew an elbow on every side that abuts
+  another pane, a round cap on the outer side, so adjacent panes' elbows would meet over the
+  kitty border as a double swoop across a vsplit. It never fully drew the right-edge
+  stem/fillet, and measurement in 2026-09 said why: **adjacent kitty panes do not share a cell
+  lattice.** Each pane gets whole cells and the leftover sub-cell pixels go *between* the
+  panes, so the two elbows are separated by a seam of continuously varying width and never
+  meet (`lcarcat-qbg`; design rule 11 in `docs/lcars-design.md`). Not a bug and not a cost
+  problem — the shape cannot be specified in cells. The code stays in `prompt_lcars.zsh`
+  behind `_LCARS_SPLIT_SWOOP` (empty), because pane adjacency is still the right input for a
+  **per-pane, self-framing** grammar (`lcarcat-05h.5`) — frame each pane inside its own grid
+  and cross nothing. With the flag off the bar is always left-elbow + right-cap.
 
 ## Pending / ideas
 

@@ -18,6 +18,7 @@ Load only the docs relevant to your task:
 | colors or palette | `docs/palette.md` |
 | the LCARS dashboard (segments, widgets, layouts, Jira/GitHub panes) | `docs/dashboard.md` |
 | bar titles, chips or rail blocks — what goes in a bar and where | `docs/lcars-design.md` (the rules), `docs/dashboard.md` (how they are drawn) |
+| a shape, border or frame that would span two kitty panes | `docs/lcars-design.md` — rule 11, "No shape crosses a kitty pane boundary" (it can't; measured) |
 | the kitty tab bar (`tab_bar_style custom`) | `docs/dashboard.md` — "The tab bar"; `docs/kitty-tab-bar.md` for what kitty allows there (no images), reloading, and sandbox testing; `docs/deployment.md` for the revert path |
 | clickable regions, mouse input, terminal modes | `docs/dashboard.md` — "Interaction" |
 | screenshot tests or evaluating rendering | `docs/testing.md` (what to run), then `docs/test-harness.md` (scenario mechanics) or `docs/test-tools.md` (analysis tools) |
@@ -44,6 +45,8 @@ Load only the docs relevant to your task:
 - Chips use `NN-WORD` dashed form (e.g. `03-STAGED`); labels uppercase; Long-Now numbers.
 
 → `docs/lcars-design.md` for structural rules and glyph kit.
+
+**One lattice per kitty pane.** The pixel→cell tools (`overlay_grid.py`, `crop_grid.py`) assume the whole screenshot is one cell grid with one origin. That is true of a single fullscreen kitty pane — and false across kitty splits, which have independent grid origins offset by sub-cell amounts (measured; `lcarcat-qbg`). Never overlay a grid on a split capture: it mislabels every pane but the first, silently. nvim's own splits inside one pane are fine — nvim owns that grid. For multi-pane questions use `get_cell_grid.py --window N`. → `docs/test-tools.md`
 
 **Deployment.** Run `./deploy.sh` after every edit (`--dry-run` to preview). Changes must land in the repo and the deployed `~/.config` copy. → `docs/deployment.md`
 

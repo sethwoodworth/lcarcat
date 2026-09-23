@@ -242,9 +242,15 @@ See `docs/kitty-graphics.md` for CSI 16t details and `docs/asset-pipeline.md` fo
 
 ---
 
-## Split-swoop feature (disabled)
+## Split-swoop feature (retired — the double swoop is unbuildable)
 
-`_LCARS_SPLIT_SWOOP` is empty (disabled). When enabled it queries pane neighbors via `kitty @ ls` and swaps the cap for a mirrored elbow on the divider-facing edge, creating a double swoop across vsplits. Disabled because: ~50ms per-prompt query, the right-edge stem never fully drew, and the benefit was marginal. All machinery is still in the file, gated on the flag.
+`_LCARS_SPLIT_SWOOP` is empty. When enabled it queries pane neighbors via `kitty @ ls` and swaps the cap for a mirrored elbow on the divider-facing edge, intending a double swoop across vsplits.
+
+It is off, and it stays off. The stated reasons were a ~50ms per-prompt query, a SIGWINCH trap, and a right-edge stem that never fully drew. The last of those turns out to be the real one, and it is not a bug: **adjacent kitty panes do not share a cell lattice.** kitty gives each pane a whole number of cells and puts the leftover sub-cell pixels between them, so the two elbows are separated by a seam of continuously varying sub-cell width and never meet — there is nothing on the far side of the divider to draw the stem against. Measured 2026-09-11 (`lcarcat-qbg`): at OS-window widths 1700/1705/1710px the second pane's lattice offset was 9px, 14px, then 0px of a 19px cell. Only the last lines up, and only by coincidence.
+
+Flipping the flag to 1 still works mechanically — you get two mirrored elbows facing each other across the gap — but the joint they are supposed to form cannot be specified in cells at any window size. The full rule, and what it means for grammars generally, is design rule 11 in [`docs/lcars-design.md`](lcars-design.md#11-no-shape-crosses-a-kitty-pane-boundary).
+
+All the machinery is still in the file, gated on the flag, and is kept for its other half: `_lcars_detect_pane` answers "does this edge abut another pane?", which is the right input for a **per-pane, self-framing** grammar (`lcarcat-05h.5`) — the thing a split-aware prompt should do instead of reaching across the divider.
 
 ---
 

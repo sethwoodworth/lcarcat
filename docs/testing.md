@@ -24,7 +24,8 @@ lives in two siblings:
 | Did the gutter render as periwinkle on screen? | `analyze_gutter_cells.py --expect-bg periwinkle` |
 | Is the elbow image flush with the stem bg cell? | `analyze_left_edge.py` |
 | Where is a color in the PNG, exactly? | `analyze_left_edge.py` (raw row scan) |
-| Which cell column/row does a rendered element occupy? | `overlay_grid.py` — annotate screenshot with cell boundary grid |
+| Which cell column/row does a rendered element occupy? | `overlay_grid.py` — annotate screenshot with cell boundary grid (**single kitty pane only**) |
+| Same, but the capture has **kitty splits** in it | `get_cell_grid.py --window N` — the pixel tools assume one lattice and kitty panes do not share one |
 | Something renders wrong but cells look right | rendering bug — check CSI 16t / font size |
 | Cells have the wrong color but nvim config looks right | logic bug — check highlight groups in `nvim/colors/lcars.lua` |
 

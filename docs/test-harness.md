@@ -99,6 +99,10 @@ The test kitty launches fullscreen (`--start-as=fullscreen`) with `window_paddin
 - Any remainder pixels from display-size ÷ cell-size land at the right and bottom edges, not the top-left.
 - Pass screenshots directly to `overlay_grid.py` with `--term-left 0 --term-top 0` (the defaults).
 
+**All four bullets above assume a single kitty pane.** They hold for `launch` and every `test/captures/` script. They do **not** hold once you use `launch-nvim-vsplit`, `launch-cmd-buffer`, or `kitty @ launch --location=vsplit|hsplit`: each kitty pane gets its own grid origin, and roughly half the remainder pixels move *between* the panes rather than to the edges, leaving every pane but the top-left one offset by a fraction of a cell. `overlay_grid.py` and `crop_grid.py` will mislabel those panes without erroring. Use `get_cell_grid.py --window N` instead. Measured in `lcarcat-qbg`; the full rule is in [`docs/test-tools.md`](test-tools.md#the-one-lattice-assumption--kitty-splits-break-it).
+
+Note this is about *kitty* panes only — nvim's own splits inside one pane share one lattice, because nvim owns that pane's grid.
+
 ---
 
 ## Taking a capture that is worth looking at

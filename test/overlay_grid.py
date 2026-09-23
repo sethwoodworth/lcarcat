@@ -1,6 +1,24 @@
 #!/usr/bin/env python3
 """Annotate a screenshot PNG with a cell-boundary grid and col/row numbers.
 
+SINGLE KITTY PANE ONLY. This tool draws ONE lattice over the whole image: one
+origin, one cell size. Adjacent kitty panes do NOT share a cell lattice — kitty
+gives each pane a whole number of cells and splits the leftover sub-cell pixels
+between the gap and the far edge, so every pane but the top-left one has its own
+origin, offset by a fraction of a cell (measured: 9px and 14px of a 19px cell at
+window widths 10px apart; see lcarcat-qbg and docs/test-tools.md). Run this on a
+capture containing kitty splits and it will label those panes wrongly WITHOUT
+ERRORING — the grid lines cut through glyphs instead of between them, which
+reads as a rendering bug.
+
+  nvim splits inside one kitty pane are fine: nvim owns that pane's grid, so all
+  its windows share one lattice. That is the normal case for this repo.
+
+  For a multi-pane question use test/get_cell_grid.py --window N, which reads
+  kitty's per-window cell model and never touches pixels.
+
+Per-pane support is tracked in lcarcat-bc1.
+
 Cell boundaries are anchored to the terminal content area. Pass --term-left
 and --term-top explicitly (measured from a calibration screenshot) for reliable
 alignment. Fallback scanning is provided but unreliable — prefer explicit values.
@@ -8,8 +26,9 @@ alignment. Fallback scanning is provided but unreliable — prefer explicit valu
 Calibrated values for test/kitty_test.conf (fullscreen, placement_strategy top-left, window_padding_width 0):
   All tabs: --term-left 0 --term-top 0 --cellw 19 --cellh 38
 
-  Fullscreen + placement_strategy top-left means cell (0,0) is always at pixel (0,0).
-  Any remainder pixels land at the right/bottom edges.
+  Fullscreen + placement_strategy top-left, WITH NO SPLITS, means cell (0,0) is
+  always at pixel (0,0). Any remainder pixels land at the right/bottom edges.
+  With splits, roughly half the remainder lands BETWEEN the panes instead.
 
 Usage:
   overlay_grid.py <input.png> <output.png>

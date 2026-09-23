@@ -56,16 +56,29 @@ _lcars_set_asset_paths
 # up their own sibling rather than crossing over.
 source "${0:A:h}/lcars_prompt_data.zsh"
 
-# ---- split-swoop feature toggle (DISABLED) ---------------------------------
+# ---- split-swoop feature toggle (RETIRED — the double swoop is unbuildable) -------------
 # When enabled, the prompt queries its kitty pane's neighbors (via `kitty @ ls`, cached +
 # refreshed on SIGWINCH) and swaps the round cap on any pane-abutting edge for a mirrored
 # elbow, so adjacent panes' elbows meet over the divider as a double swoop; a solo pane's
-# elbow side then follows $_LCARS_STEM_SIDE. It's currently OFF: little benefit for the cost
-# (a ~50ms per-prompt query, the WINCH trap, mirrored assets, and the right-edge stem/fillet
-# it never fully drew). Left in place — all the machinery below (_lcars_detect_pane,
-# TRAPWINCH, the elbow/cap selection, the id2/id3 transmit) is gated on this flag, so setting
-# it back to 1 restores the behavior. With it off the bar is always left-elbow + right-cap.
-_LCARS_SPLIT_SWOOP=          # empty = disabled; set to 1 to re-enable
+# elbow side then follows $_LCARS_STEM_SIDE.
+#
+# It is off, and it stays off: the double swoop cannot be finished. Each kitty pane is its
+# own cell lattice — kitty gives a pane whole cells and puts the leftover sub-cell pixels
+# between the panes, so the two elbows are separated by a seam of continuously varying
+# sub-cell width and never meet. Measured 2026-09-11 at OS-window widths 1700/1705/1710px:
+# pane-2 lattice offsets of 9px, 14px, 0px of a 19px cell (`lcarcat-qbg`; the rule is
+# docs/lcars-design.md #11). That is very likely the real reason it "never fully drew the
+# right-edge stem/fillet" — there is nothing on the other side of the seam to draw against.
+# The ~50ms query and the WINCH trap were the visible costs; this is the reason.
+#
+# Flipping this to 1 still works mechanically — you get mirrored elbows facing each other
+# across the gap — but the joint they are supposed to form does not exist at any window
+# size except by coincidence. The machinery below (_lcars_detect_pane, TRAPWINCH, the
+# elbow/cap selection, the id2/id3 transmit) is kept for its *other* half: knowing which
+# edges abut another pane is still the right input for a per-pane, self-framing grammar
+# (lcarcat-05h.5), which is what a split-aware prompt should do instead. With the flag off
+# the bar is always left-elbow + right-cap.
+_LCARS_SPLIT_SWOOP=          # empty = disabled; see above before setting it to 1
 : ${_LCARS_STEM_SIDE:=left}  # solo-pane elbow side, only consulted when split-swoop is on
 
 # LCARS palette as SGR truecolor bodies
@@ -264,13 +277,17 @@ _lcars_graphics_ok() {
 }
 
 # ---- pane position: is there a split to our right? --------------------------
-# NOTE: dormant unless _LCARS_SPLIT_SWOOP is set (feature disabled by default). Kept so the
-# split double-swoop can be switched back on; precmd only calls this when the flag is on.
+# NOTE: dormant unless _LCARS_SPLIT_SWOOP is set (retired by default — see the flag). precmd
+# only calls this when the flag is on. Kept because pane adjacency is still worth knowing:
+# a per-pane frame grammar wants "is this edge a window edge or a pane edge?" even though
+# nothing may be drawn *across* the edge.
 #
 # In a vsplit, a left pane's divider-facing (right) edge swaps its round cap for a
 # mirrored elbow so the bar sweeps down into the (orange) kitty border, meeting the
 # right pane's existing left elbow -> a double swoop across the divider. The right
-# pane needs no change (its left elbow already hugs the divider).
+# pane needs no change (its left elbow already hugs the divider). That meeting is the
+# part that cannot be made to happen: the panes' lattices are offset by a varying
+# sub-cell amount, so the two halves are always separated by a seam of changing width.
 #
 # kitty @ ls exposes each window's `neighbors` ({left|right|top|bottom: [ids]}); we
 # read the is_self window's. The query is ~50ms, so we cache it and only refresh on
