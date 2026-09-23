@@ -79,8 +79,24 @@ to reason about `precmd_functions` array indices.
 
 **If you add another zsh hook to this prompt** (atuin, direnv, anything that
 wants precmd/preexec), it has to be placed relative to those boundaries, not
-appended blindly. A hook that prints goes in the renderer slot; a hook that only
-computes can go anywhere.
+appended blindly:
+
+- **A hook that prints** goes in the renderer slot, between open and close.
+- **A hook that only records** may go before open or after close — but *not*
+  between close and the command, or whatever it emits is captured into the
+  block's output.
+- **A preexec hook must not land after `_lcars_data_preexec`**, which emits
+  `133;C` and closes the suppression window; anything after it prints inside
+  the window.
+- **Pass it to `lcars_prompt_data_install`** rather than bolting an
+  `add-zsh-hook` call on afterwards. Keeping the order stated in one place, as
+  an argument list, is the entire point of that function.
+
+**Validate in `:LcarsTerm`, not just in kitty.** A kitty-only check cannot catch
+an ordering mistake — the swoop bar will look perfect while the OSC feed is
+broken. That asymmetry is why the data layer was split out in the first place
+(see *Why they are separate* above); confirm blocks still open and close and
+that no stray output leaks into a block's captured text.
 
 ---
 
