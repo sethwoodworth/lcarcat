@@ -1,0 +1,166 @@
+diff --git a/kitty/boss.py b/kitty/boss.py
+index 4f4a1d9bd..7eb233431 100644
+--- a/kitty/boss.py
++++ b/kitty/boss.py
+@@ -3557,6 +3557,11 @@ def load_config_file(self, *paths: str, apply_overrides: bool = True, overrides:
+         from .fonts.render import clear_font_caches
+ 
+         clear_font_caches()
++        # Must run before apply_new_options(), which re-reads the custom
++        # tab_bar.py module via TabBar.apply_options()
++        from .tab_bar import clear_caches
++
++        clear_caches()
+         self.apply_new_options(opts)
+         from .open_actions import clear_caches
+ 
+@@ -3565,9 +3570,6 @@ def load_config_file(self, *paths: str, apply_overrides: bool = True, overrides:
+ 
+         clear_mime_cache()
+         store_effective_config()
+-        from .tab_bar import clear_caches
+-
+-        clear_caches()
+ 
+         from .shaders.slang import clear_caches
+ 
+diff --git a/kitty/fast_data_types.pyi b/kitty/fast_data_types.pyi
+index 0831e6b5f..b21458848 100644
+--- a/kitty/fast_data_types.pyi
++++ b/kitty/fast_data_types.pyi
+@@ -1095,6 +1095,8 @@ class Screen:
+     def test_create_write_buffer(self) -> memoryview: ...
+     def test_commit_write_buffer(self, inp: memoryview, output: memoryview) -> int: ...
+     def test_parse_written_data(self, dump_callback: None = None) -> None: ...
++    def set_os_window_id(self, os_window_id: int) -> None: ...
++    def process_bytes(self, data: bytes | memoryview) -> None: ...
+     def hyperlink_for_id(self, hyperlink_id: int) -> str: ...
+     def erase_last_command(self) -> bool: ...
+     def set_progress(self, state: int, percent: int) -> None: ...
+diff --git a/kitty/graphics.c b/kitty/graphics.c
+index d2f5ceecb..69e236a07 100644
+--- a/kitty/graphics.c
++++ b/kitty/graphics.c
+@@ -934,8 +934,13 @@ initialize_load_data(
+ static void
+ upload_to_gpu(GraphicsManager *self, Image *img, const bool is_opaque, const bool is_4byte_aligned, const uint8_t *data) {
+     if (!self->context_made_current_for_this_command) {
+-        if (!self->window_id) return;
+-        if (!make_window_context_current(self->window_id)) return;
++        if (self->window_id) {
++            if (!make_window_context_current(self->window_id)) return;
++        } else if (self->os_window_id) {
++            OSWindow *os_window = os_window_for_id(self->os_window_id);
++            if (!os_window || !os_window->handle) return;
++            make_os_window_context_current(os_window);
++        } else return;
+         self->context_made_current_for_this_command = true;
+     }
+     if (img->texture) { send_image_to_gpu(&img->texture->id, data, img->width, img->height, is_opaque, is_4byte_aligned, true, REPEAT_CLAMP); }
+@@ -2984,6 +2989,10 @@ void
+ grman_set_window_id(GraphicsManager *self, id_type id) {
+     self->window_id = id;
+ }
++void
++grman_set_os_window_id(GraphicsManager *self, id_type id) {
++    self->os_window_id = id;
++}
+ bool
+ grman_has_images(GraphicsManager *self) {
+     return self->num_of_below_refs + self->num_of_negative_refs + self->num_of_positive_refs > 0;
+diff --git a/kitty/graphics.h b/kitty/graphics.h
+index f120e5315..072a1d984 100644
+--- a/kitty/graphics.h
++++ b/kitty/graphics.h
+@@ -168,6 +168,9 @@ typedef struct {
+     PyObject *disk_cache;
+     bool has_images_needing_animation, context_made_current_for_this_command;
+     id_type window_id;
++    // Used to find a GPU context for screens that belong to an OS window but
++    // not to a kitty window, such as the tab bar and window title bars.
++    id_type os_window_id;
+     image_map images_by_internal_id;
+ } GraphicsManager;
+ #else
+@@ -260,5 +263,6 @@ bool scan_active_animations(GraphicsManager *self, const monotonic_t now, monoto
+ void grman_pause_rendering(GraphicsManager *self, GraphicsManager *dest);
+ void grman_mark_layers_dirty(GraphicsManager *self);
+ void grman_set_window_id(GraphicsManager *self, id_type id);
++void grman_set_os_window_id(GraphicsManager *self, id_type id);
+ bool grman_has_images(GraphicsManager *self);
+ GraphicsRenderData grman_render_data(GraphicsManager *self);
+diff --git a/kitty/screen.c b/kitty/screen.c
+index 6010c35a1..160db2d3f 100644
+--- a/kitty/screen.c
++++ b/kitty/screen.c
+@@ -7083,6 +7083,38 @@ test_parse_written_data(Screen *screen, PyObject *args) {
+     Py_RETURN_NONE;
+ }
+ 
++static PyObject *
++set_os_window_id(Screen *self, PyObject *val) {
++    // For screens with no kitty window, such as the tab bar, so that images
++    // sent to them can be uploaded using the GPU context of their OS window
++    id_type os_window_id = PyLong_AsUnsignedLongLong(val);
++    if (PyErr_Occurred()) return NULL;
++    grman_set_os_window_id(self->main_grman, os_window_id);
++    grman_set_os_window_id(self->alt_grman, os_window_id);
++    Py_RETURN_NONE;
++}
++
++static PyObject *
++process_bytes(Screen *self, PyObject *data) {
++    // Parse the specified bytes as though they were output by a child process
++    RAII_PY_BUFFER(src);
++    if (PyObject_GetBuffer(data, &src, PyBUF_SIMPLE) != 0) return NULL;
++    const uint8_t *p = src.buf;
++    size_t remaining = src.len;
++    while (remaining) {
++        size_t sz;
++        uint8_t *dest = vt_parser_create_write_buffer(self->vt_parser, &sz);
++        sz = MIN(sz, remaining);
++        memcpy(dest, p, sz);
++        vt_parser_commit_write(self->vt_parser, sz);
++        p += sz;
++        remaining -= sz;
++        ParseData pd = {.now = monotonic()};
++        parse_worker(self, &pd, true);
++    }
++    Py_RETURN_NONE;
++}
++
+ static PyObject *
+ multicell_data_as_dict(CPUCell mcd) {
+     return Py_BuildValue(
+@@ -7183,6 +7215,7 @@ static PyMethodDef methods[] = {
+     METHODB(test_commit_write_buffer, METH_VARARGS),
+     METHODB(test_parse_written_data, METH_VARARGS),
+     METHODB(test_draw_overlay_line, METH_VARARGS),
++    MND(set_os_window_id, METH_O) MND(process_bytes, METH_O)
+     MND(line_edge_colors, METH_NOARGS) MND(ime_text_around_cursor, METH_NOARGS) MND(line, METH_O) MND(dump_lines_with_attrs, METH_VARARGS)
+         MND(cpu_cells, METH_VARARGS) MND(cursor_at_prompt, METH_NOARGS){"visual_line", (PyCFunction)pyvisual_line, METH_VARARGS, ""},
+     MND(current_url_text, METH_NOARGS) MND(draw, METH_O) MND(apply_sgr, METH_O) MND(cursor_position, METH_VARARGS) MND(erase_last_command, METH_NOARGS)
+diff --git a/kitty/tab_bar.py b/kitty/tab_bar.py
+index 6ed914863..6b6d9ff73 100644
+--- a/kitty/tab_bar.py
++++ b/kitty/tab_bar.py
+@@ -781,6 +781,7 @@ def apply_options(self) -> None:
+         self.cell_width, cell_height = cell_size_for_window(self.os_window_id)
+         if not hasattr(self, 'screen'):
+             self.screen = s = Screen(None, 1, 10, 0, self.cell_width, cell_height)
++            s.set_os_window_id(self.os_window_id)
+         else:
+             s = self.screen
+         s.color_profile.default_fg = opts.inactive_tab_foreground
+diff --git a/kitty/window_title_bar.py b/kitty/window_title_bar.py
+index 7202868c6..467f19a62 100644
+--- a/kitty/window_title_bar.py
++++ b/kitty/window_title_bar.py
+@@ -124,6 +124,7 @@ def __init__(self, os_window_id: int, cell_width: int, cell_height: int):
+         self.os_window_id = os_window_id
+         self.cell_width = cell_width
+         self.screen = Screen(None, 1, 10, 0, cell_width, cell_height)
++        self.screen.set_os_window_id(os_window_id)
+         self.screen.reset_mode(DECAWM)
+ 
+     def layout(self, geometry: WindowGeometry) -> None:
