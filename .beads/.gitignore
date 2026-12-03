@@ -74,3 +74,13 @@ bd.db
 # They would override fork protection in .git/info/exclude.
 # Config files (metadata.json, config.yaml) are tracked by git by default
 # since no pattern above ignores them.
+
+# Added by bd (missing required patterns)
+*.gate.lock*
+last_pull
+dolt-server-config.yaml
+
+# JSONL export retired 2026-12-02: sync is bd dolt push/pull (docs/beads-sync.md).
+# Ignored so a manual `bd export` or bd's own interaction log never gets committed.
+issues.jsonl
+interactions.jsonl

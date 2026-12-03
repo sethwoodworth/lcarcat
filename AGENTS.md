@@ -22,6 +22,7 @@ Load only the docs relevant to your task:
 | the kitty tab bar (`tab_bar_style custom`) | `docs/dashboard.md` — "The tab bar"; `docs/kitty-tab-bar.md` for what kitty allows there (no images), reloading, and sandbox testing; `docs/deployment.md` for the revert path |
 | kitty-lcars, the patched kitty build (`kitty/kitty-lcars.patch`, image tab bar `kitty/tab_bar_images.py`) | `docs/kitty-tab-bar.md` — "kitty-lcars: the patched build" |
 | nvim split / pane-edge model (lcarcat-05h epic, `generate/mockup_edges.py`) | `docs/pane-edge-design-plan.md`, then `docs/nvim-chrome.md` |
+| beads sync between machines, setting up `bd` on a new machine, upgrading `bd` | `docs/beads-sync.md` |
 | clickable regions, mouse input, terminal modes | `docs/dashboard.md` — "Interaction" |
 | screenshot tests or evaluating rendering | `docs/testing.md` (what to run), then `docs/test-harness.md` (scenario mechanics) or `docs/test-tools.md` (analysis tools) |
 | evaluating nvim gutter color | `docs/testing.md` — run `test/integration/nvim_eob_gutter.sh` |
@@ -100,7 +101,7 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Pull before you start, push before you leave a machine: `bd dolt pull` / `bd dolt push` — see `docs/beads-sync.md`.
 
 ## Agent Context Profiles
 
@@ -156,5 +157,5 @@ bd prime                # Refresh Beads context
 - Run `bd prime` when Beads context is missing or stale. Codex 0.129.0+ can load Beads context automatically through native hooks; use `/hooks` to inspect or toggle them.
 - Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; `.beads/issues.jsonl` is a passive export. See https://github.com/gastownhall/beads/blob/main/docs/SYNC_CONCEPTS.md for details and anti-patterns.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Pull before you start, push before you leave a machine: `bd dolt pull` / `bd dolt push` — see `docs/beads-sync.md`.
 <!-- END BEADS CODEX SETUP -->

@@ -119,6 +119,7 @@ corner-top-left-9999ff-background000000-3x2cells-19x38pixels.png
 | Make something clickable, or read the mouse | [`docs/dashboard.md`](dashboard.md) — "Interaction" |
 | Change the kitty tab bar | [`docs/dashboard.md`](dashboard.md) — "The tab bar"; [`docs/kitty-tab-bar.md`](kitty-tab-bar.md) for kitty's limits there (no images), reloading, and testing |
 | Work on kitty-lcars, the patched kitty (images on the tab bar, single reload) | [`docs/kitty-tab-bar.md`](kitty-tab-bar.md#kitty-lcars-the-patched-build) — "kitty-lcars: the patched build" |
+| Sync beads between machines, or set up `bd` on a new one | [`docs/beads-sync.md`](beads-sync.md) — `bd dolt pull` / `bd dolt push`; no JSONL export |
 | Pick up the nvim split / pane-edge redesign (lcarcat-05h) | [`docs/pane-edge-design-plan.md`](pane-edge-design-plan.md) — sequence, prompts, current status |
 | Understand why a design decision was made under an epic | [`docs/architecture-decisions.md`](architecture-decisions.md) |
 | Check expected block-demo geometry | [`docs/block_demo/spec.md`](block_demo/spec.md) |
