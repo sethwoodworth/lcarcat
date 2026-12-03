@@ -72,6 +72,13 @@ Details: `docs/asset-pipeline.md`.
 - **nvim corner/cap PNGs** — `chrome.lua` generates them at runtime into `stdpath('cache')/lcars/` using the deployed `gen_swoops.py`. Nothing to copy.
 - **nvim init.lua / plugins.lua** — live in the user's own `~/.config/nvim` repo, not lcarcat.
 - **Docs, demos, AGENTS.md, README.md, ROADMAP.md** — repo-only, no deployed counterpart.
+- **kitty-lcars** (`kitty/kitty-lcars.patch`, `kitty/install_kitty_lcars.sh`,
+  `kitty/tab_bar_images.py`) — the experimental patched kitty installs itself
+  with its own config directory, and its `tab_bar.py` is a symlink into this
+  repo. `tab_bar_images.py` must never be deployed over `kitty/tab_bar.py`: stock
+  kitty cannot draw it. (`dashboard/tools/tab_bar_assets.py` is copied with the
+  dashboard tree, harmlessly; kitty-lcars runs the repo copy.) See
+  `docs/kitty-tab-bar.md` — "kitty-lcars: the patched build".
 
 ## One-time manual steps
 

@@ -20,6 +20,8 @@ Load only the docs relevant to your task:
 | bar titles, chips or rail blocks — what goes in a bar and where | `docs/lcars-design.md` (the rules), `docs/dashboard.md` (how they are drawn) |
 | a shape, border or frame that would span two kitty panes | `docs/lcars-design.md` — rule 11, "No shape crosses a kitty pane boundary" (it can't; measured) |
 | the kitty tab bar (`tab_bar_style custom`) | `docs/dashboard.md` — "The tab bar"; `docs/kitty-tab-bar.md` for what kitty allows there (no images), reloading, and sandbox testing; `docs/deployment.md` for the revert path |
+| kitty-lcars, the patched kitty build (`kitty/kitty-lcars.patch`, image tab bar `kitty/tab_bar_images.py`) | `docs/kitty-tab-bar.md` — "kitty-lcars: the patched build" |
+| nvim split / pane-edge model (lcarcat-05h epic, `generate/mockup_edges.py`) | `docs/pane-edge-design-plan.md`, then `docs/nvim-chrome.md` |
 | clickable regions, mouse input, terminal modes | `docs/dashboard.md` — "Interaction" |
 | screenshot tests or evaluating rendering | `docs/testing.md` (what to run), then `docs/test-harness.md` (scenario mechanics) or `docs/test-tools.md` (analysis tools) |
 | evaluating nvim gutter color | `docs/testing.md` — run `test/integration/nvim_eob_gutter.sh` |

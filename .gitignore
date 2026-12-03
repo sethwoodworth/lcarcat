@@ -23,3 +23,6 @@ __pycache__/
 kitty-crash-report-2026-08-1600EDT.txt
 lcars-example-holodeck-programming.jpg
 voyager_padd_display_by_cmdrkerner_d1sbnjp-375w-2x.jpg
+
+# bd lock file written at the repo root
+.beads.gate.lock

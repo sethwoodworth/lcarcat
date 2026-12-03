@@ -9,6 +9,11 @@ like and why is in `docs/dashboard.md` — "The tab bar"; its revert path is in
 Verified against kitty **0.48.2** source (tag `v0.48.2`) and kitty `master` as of
 2026-09-16, plus a live test, except where marked *source only*.
 
+Everything below describes **stock kitty**. A locally patched build,
+**kitty-lcars**, removes the two limits this page is mostly about: no images on
+the strip, and the double reload. It is experimental, macOS-only so far, and not
+what `deploy.sh` targets. See [kitty-lcars: the patched build](#kitty-lcars-the-patched-build).
+
 ---
 
 ## Images: not possible on the strip
@@ -85,7 +90,9 @@ it a reasonable thing to propose upstream.
 ### The ways around it
 
 1. **An upstream kitty change** letting the tab bar upload through its OS
-   window's context. The only clean fix.
+   window's context. The only clean fix. Written and working locally as part of
+   `kitty/kitty-lcars.patch`, not yet proposed upstream (lcarcat-bub.5) — see
+   [kitty-lcars](#kitty-lcars-the-patched-build).
 2. **Monkeypatching** the tab bar screen to borrow a real window's id. Not
    recommended: it depends on kitty internals, breaks when that window closes,
    and a mistake blanks the strip in every kitty window.
@@ -121,9 +128,108 @@ up. No issue reports the double reload. The order was already wrong in
 `83f0d6b` itself and is unchanged on `master`. `TabBar.draw_func` is assigned
 only in `apply_options`, so nothing re-reads the module later.
 
+The one-hunk fix is the `kitty/boss.py` part of `kitty/kitty-lcars.patch`; it is
+not yet sent upstream (lcarcat-bub.4).
+
 Reloading your own kitty is only for code that already works. Try untested code
 in the sandbox (below): a `tab_bar.py` that raises takes the strip down in every
 window that loaded it.
+
+---
+
+## kitty-lcars: the patched build
+
+**State as of 2026-12-02: experimental, parked, macOS-only.** Written on the Mac
+in September 2026 and committed here from that machine's uncommitted working
+tree. Nothing in this section is deployed or used by the stock setup.
+
+kitty-lcars is kitty built from a local checkout (`~/code/kitty` on the Mac)
+with lcarcat's changes applied, installed as a separately named app beside the
+stock kitty so the two never share a config. It exists to prototype what
+lcarcat-bub.4 and lcarcat-bub.5 propose upstream, and to try a two-row,
+image-drawn tab bar on top of them.
+
+### The files
+
+| File | What it is |
+|------|-----------|
+| `kitty/kitty-lcars.patch` | The kitty source changes, as a diff against the checkout (see below) |
+| `kitty/install_kitty_lcars.sh` | Builds `~/code/kitty` (`./dev.sh build`) and installs `~/Applications/kitty-lcars.app` with its own config directory |
+| `generate/gen_app_icon.py` | Draws the app icon (the kitty logo in an LCARS frame); the install script turns it into an `.icns` |
+| `kitty/tab_bar_images.py` | **Experimental** two-row tab bar drawn with images. A `tab_bar.py` for kitty-lcars only |
+| `dashboard/tools/tab_bar_assets.py` | Bakes that tab bar's PNGs (block-letter labels and caps) with the dashboard's `AssetLibrary`, run through uv because kitty's own Python has no Pillow |
+| `test/tab_bar_images_sandbox.sh` | Starts kitty-lcars with `tab_bar_images.py` against an isolated config directory and socket, like `test/tab_bar_sandbox.sh` |
+
+### What `kitty-lcars.patch` contains
+
+Seven files in the kitty tree, two independent changes:
+
+1. **Reload ordering** (`kitty/boss.py`) — calls `tab_bar.clear_caches()`
+   before `apply_new_options()`, so one config reload picks up an edited
+   `tab_bar.py`. The fix described under "Reloading `tab_bar.py`" above;
+   lcarcat-bub.4.
+2. **Images on window-less screens** (`graphics.c`, `graphics.h`, `screen.c`,
+   `fast_data_types.pyi`, `tab_bar.py`, `window_title_bar.py`) — the change
+   proposed in lcarcat-bub.5:
+   - `GraphicsManager` gains an `os_window_id`, and `upload_to_gpu` falls back
+     to making that OS window's context current when there is no `window_id`.
+   - `Screen.set_os_window_id()` sets it; kitty's `TabBar` and
+     `WindowTitleBar` call it on the screens they create.
+   - `Screen.process_bytes()` is a supported way to feed escape codes into such
+     a screen, replacing the test-only write-buffer dance described under
+     "Everything short of that step works".
+
+**What it does not contain: `tab_bar_rows`.** `tab_bar_images.py`, the
+install script and the sandbox all set `tab_bar_rows 2`, a kitty option they
+describe as added by the patched build — and stock kitty rejects it. No hunk in
+the patch adds it. So the patch on its own does not reproduce the build these
+files were written against; the missing change is presumably still only in the
+Mac's `~/code/kitty`. The patch also does not record which kitty commit it
+applies to. lcarcat-bub.4's notes place the reload fix on branch
+`fix-tab-bar-reload-order` there, uncommitted, against 0.48.2-era source.
+
+### How the installed app is wired (macOS)
+
+- The bundle is a launcher: it runs the Python and compiled modules **in the
+  kitty source tree**, so that tree has to stay where it is.
+- It is renamed `kitty-lcars` (bundle id `net.kovidgoyal.kitty-lcars`),
+  re-iconed and ad-hoc re-signed, then registered with Launch Services.
+- Its config directory is `~/.local/share/kitty-lcars/config`, passed through
+  `LSEnvironment.KITTY_CONFIG_DIRECTORY`. Its `kitty.conf` (written once,
+  then yours) `include`s the shared `~/.config/kitty/kitty.conf` and adds
+  `tab_bar_style custom` + `tab_bar_rows 2`. Its `tab_bar.py` is a **symlink**
+  to the repo's `kitty/tab_bar_images.py`, so edits take effect without a
+  deploy.
+- Only a Finder/Dock launch goes through Launch Services. Running the binary
+  from a shell skips `LSEnvironment` and gets the stock config.
+
+### `tab_bar_images.py` in brief
+
+Every element is two rows tall: an orange rail stub, then one pill per tab —
+round caps plus a block-letter `NN-NAME` label, baked to PNG and placed with
+Unicode placeholders — and, right-aligned on the last tab, stardate and clock
+pills. Labels come back from `tab_bar_assets.py` as an abbreviation ladder
+(`dashboard/labels.py`); the widest rung that fits the budget is drawn, and
+status pills are dropped before a tab title is shortened. Images are cached in
+`~/.cache/lcarcat/tab-bar` (`LCARCAT_TAB_BAR_ASSET_DIR`).
+
+If anything fails — uv, a font, an unpatched kitty — it falls back to one-row
+text titles for the rest of the session rather than blanking the strip, and
+appends the traceback to `tab_bar_images.log` beside the loaded `tab_bar.py`.
+
+### On Linux
+
+None of it runs as written: the install script uses `plutil`, `sips`,
+`iconutil`, `codesign` and `lsregister`, and the sandbox looks for the binary
+at `~/Applications/kitty-lcars.app` (override with `KITTY_LCARS`). A Linux
+kitty-lcars needs a kitty checkout with the full change set (including
+`tab_bar_rows`), `./dev.sh build`, and a launcher that sets
+`KITTY_CONFIG_DIRECTORY`. `tab_bar_images.py` and `tab_bar_assets.py` are
+platform-neutral Python, but the labels need a block-letter font, and
+`generate/gen_block_text.py`'s `FONT_CANDIDATES` lists only macOS and Homebrew
+paths. On a Linux machine without one, `tab_bar_assets.py` fails with *"no
+block-letter font found"* (seen 2026-12-02) — and so does every other
+block-letter label the dashboard bakes.
 
 ---
 
@@ -155,10 +261,12 @@ Also, the rail stub is chrome, so it is not charged to the first tab's budget.
 | Does every tab still draw, whichever is active? | `kitty +runpy "import runpy; runpy.run_path('test/unit/tab_bar_test.py', run_name='__main__')"` |
 | Try `tab_bar.py` by hand | `bash test/tab_bar_sandbox.sh [TAB_COUNT]` — re-run after each edit; `stop` to close |
 | Reference screenshots at 1/2/3 tabs | `bash test/captures/tab_bar.sh` |
+| Try the experimental image tab bar (kitty-lcars only) | `bash test/tab_bar_images_sandbox.sh [TAB_COUNT]`; `stop` to close |
 | Call tab bar code directly, with no window | `kitty +runpy "import runpy; runpy.run_path('probe.py', run_name='__main__')"` (not `exec(open(...).read())`: functions defined that way cannot see the probe's imports) |
 
-Both scripts build an isolated config directory (`test/tab_bar_config.sh`) and
-never touch the deployed copy. See `docs/testing.md`.
+The two stock-kitty scripts build an isolated config directory
+(`test/tab_bar_config.sh`) and never touch the deployed copy; the image sandbox
+builds its own the same way. See `docs/testing.md`.
 
 **Probing with `kitty +runpy`.** This runs code inside kitty's own Python, so
 `kitty.fast_data_types.Screen` and `kitty.tab_bar` are importable. To see

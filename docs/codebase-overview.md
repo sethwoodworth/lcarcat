@@ -14,7 +14,10 @@ lcarcat/
 ├── kitty/
 │   ├── lcars.conf              — kitty color theme + font config
 │   ├── tab_bar.py              — custom LCARS tab bar (tab_bar_style custom)
-│   └── lcarcat.keybindings.conf — keybindings
+│   ├── lcarcat.keybindings.conf — keybindings
+│   ├── kitty-lcars.patch       — kitty source changes for the patched build (experimental)
+│   ├── install_kitty_lcars.sh  — builds and installs kitty-lcars.app (macOS only)
+│   └── tab_bar_images.py       — experimental two-row image tab bar; kitty-lcars only, not deployed
 ├── nvim/
 │   ├── colors/lcars.lua        — nvim colorscheme
 │   └── lua/lcars/
@@ -32,7 +35,9 @@ lcarcat/
 ├── generate/
 │   ├── gen_swoops.py           — curve PNGs (elbows, caps, swoops); deployed to ~/.config/kitty/lcars/
 │   ├── gen_block_text.py       — bar-height block-letter labels, baked to PNG
-│   └── measure_elbow.py        — measures a reference elbow's radii (docs/elbow-measurement.md)
+│   ├── measure_elbow.py        — measures a reference elbow's radii (docs/elbow-measurement.md)
+│   ├── mockup_edges.py         — SVG/HTML mockups of pane-edge grammars (lcarcat-05h.5)
+│   └── gen_app_icon.py         — kitty-lcars app icon
 ├── assets/                     — pre-built PNGs for zsh prompt at 19×38 device px per cell
 ├── docs/                       — engineering reference docs (this directory)
 ├── test/
@@ -113,5 +118,7 @@ corner-top-left-9999ff-background000000-3x2cells-19x38pixels.png
 | Put a title, chip or rail block in a bar | [`docs/lcars-design.md`](lcars-design.md) for the rules, [`docs/dashboard.md`](dashboard.md) for the drawing |
 | Make something clickable, or read the mouse | [`docs/dashboard.md`](dashboard.md) — "Interaction" |
 | Change the kitty tab bar | [`docs/dashboard.md`](dashboard.md) — "The tab bar"; [`docs/kitty-tab-bar.md`](kitty-tab-bar.md) for kitty's limits there (no images), reloading, and testing |
+| Work on kitty-lcars, the patched kitty (images on the tab bar, single reload) | [`docs/kitty-tab-bar.md`](kitty-tab-bar.md#kitty-lcars-the-patched-build) — "kitty-lcars: the patched build" |
+| Pick up the nvim split / pane-edge redesign (lcarcat-05h) | [`docs/pane-edge-design-plan.md`](pane-edge-design-plan.md) — sequence, prompts, current status |
 | Understand why a design decision was made under an epic | [`docs/architecture-decisions.md`](architecture-decisions.md) |
 | Check expected block-demo geometry | [`docs/block_demo/spec.md`](block_demo/spec.md) |
