@@ -101,7 +101,7 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Pull before you start, push before you leave a machine: `bd dolt pull` / `bd dolt push` — see `docs/beads-sync.md`.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Run `bd dolt push` at the end of a session, alongside `git push` — see `docs/beads-sync.md`.
 
 ## Agent Context Profiles
 
@@ -157,5 +157,5 @@ bd prime                # Refresh Beads context
 - Run `bd prime` when Beads context is missing or stale. Codex 0.129.0+ can load Beads context automatically through native hooks; use `/hooks` to inspect or toggle them.
 - Keep persistent project memory in Beads via `bd remember`; do not create ad hoc memory files.
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Pull before you start, push before you leave a machine: `bd dolt pull` / `bd dolt push` — see `docs/beads-sync.md`.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Run `bd dolt push` at the end of a session, alongside `git push` — see `docs/beads-sync.md`.
 <!-- END BEADS CODEX SETUP -->

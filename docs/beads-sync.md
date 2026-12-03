@@ -1,22 +1,28 @@
-# Beads sync — how issues move between machines
+# Beads sync — where the issues live and how they reach GitHub
 
-Issues live in a Dolt database inside `.beads/` on each machine. They reach the
-other machine **only** through `bd dolt push` and `bd dolt pull`, by way of a
-hidden ref on the GitHub repo. `git push` does not carry them, and there is no
-JSONL export any more.
+Issues live in a Dolt database inside `.beads/` on the development machine.
+They leave it **only** through `bd dolt push`, to a hidden ref on the GitHub
+repo. `git push` does not carry them, and there is no JSONL export any more.
 
-Set up 2026-12-02, when lcarcat moved from the Mac to a Debian laptop. bd
-1.3.4, embedded mode.
+**One development machine.** Since 2026-12-02 lcarcat is developed only on the
+Debian laptop, which also deploys and runs it; the Mac only deploys and never runs `bd` (see
+"The Mac" below). So the GitHub copy is the off-machine backup and the way to
+set up a replacement machine, not a channel between two working copies.
+
+Set up 2026-12-02, when development moved from the Mac to the laptop. bd 1.3.4,
+embedded mode.
 
 ---
 
 ## The routine
 
 ```sh
-bd dolt pull      # when you sit down at a machine
 # ... work: bd create / update / close ...
-bd dolt push      # before you leave it
+bd dolt push      # at the end of a session, alongside git push
 ```
+
+`bd dolt pull` is only needed after setting up a new machine from GitHub, or
+if anything else ever pushes.
 
 Check what is on GitHub with `git ls-remote origin refs/dolt/data` — one hash,
 which moves on every push.
@@ -40,7 +46,7 @@ have them installed (`bd hooks install`).
 In git under `.beads/`: `metadata.json` (`"dolt_mode": "embedded"`),
 `config.yaml`, `.gitignore`, `README.md` and the `hooks/` shims. No issue data.
 
-## A new machine
+## A new (or replacement) development machine
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/gastownhall/beads/main/scripts/install.sh | bash
@@ -58,21 +64,19 @@ and picks the right source itself.
 
 ## Upgrading bd
 
-From beads' README: sync first (`bd dolt pull`, `bd dolt push`), upgrade the
-binary, then `bd version` and `bd info --whats-new`. If an upgrade carries a
-schema migration, **one** machine runs `bd migrate schema` and `bd dolt push`;
-the others upgrade and run `bd bootstrap`. Upgrade both machines close
-together.
+From beads' README: push first (`bd dolt push`), upgrade the binary, then
+`bd version` and `bd info --whats-new`. If an upgrade carries a schema
+migration, run `bd migrate schema` and `bd dolt push`. (With more than one
+clone, exactly one migrates and the rest run `bd bootstrap`.)
 
-## Known rough edge: the Mac's SSH alias
+## The Mac
 
-When the Mac first pushed, bd wrote `sync.remote` with the host
-`github.com-personal` — an SSH alias that exists only in the Mac's
-`~/.ssh/config`, presumably choosing a personal key. The committed value uses
-plain `github.com`, which works on the laptop (no `~/.ssh/config` at all).
-**Unverified on the Mac**: if `github.com` there authenticates as a different
-GitHub account, its `bd dolt push` will be refused. Check with
-`bd dolt remote list` and one push before working there.
+Deployment only: `git pull && ./deploy.sh`. It needs no `bd`, and **should not
+run it** — its local beads database stopped at its 2026-12-02 push, and any
+write there would fork the history. If it ever must, start from a fresh clone
+with `bd bootstrap`. One more trap if so: the committed `sync.remote` uses
+plain `github.com`, while the Mac's SSH setup reached GitHub through a
+`github.com-personal` alias, presumably for a different key.
 
 ## Why there is no JSONL export
 

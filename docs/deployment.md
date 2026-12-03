@@ -2,6 +2,30 @@
 
 Edits must land in the repo **and** in `~/.config` — the live kitty/zsh/nvim config loads from there.
 
+## Machines
+
+Since 2026-12-02 lcarcat is **developed on one machine, a Debian laptop**,
+which is also a **deployment target**: it runs the deployed config day to day,
+and `./deploy.sh` after every edit applies there as everywhere. The Mac, where
+lcarcat was first written, is a **deployment target only**: `git pull &&
+./deploy.sh`, no development and no `bd` (`docs/beads-sync.md` — "The Mac").
+
+| Machine | Develops | Deploys | Runs `bd` |
+|---------|----------|---------|-----------|
+| Debian laptop | yes | yes | yes |
+| Mac | no | yes | no |
+
+Both are places lcarcat runs, so it has to keep working on both:
+
+- `deploy.sh` and the zsh files run under macOS's BSD userland as well as GNU —
+  no GNU-only flags.
+- macOS code paths stay. Where something only knows macOS (the dashboard's
+  `vm_stat`/`pmset` fallbacks, macOS-only font paths), the fix is to **add** the
+  Linux path beside it, not replace it (lcarcat-6yz.7, lcarcat-6yz.8).
+- Changes are verified on the laptop. A change whose Mac behaviour could
+  differ (a BSD/GNU tool difference, a macOS path) needs a deploy on the Mac
+  before it counts as working there.
+
 ## deploy.sh
 
 Run from the repo root:

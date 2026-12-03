@@ -39,7 +39,7 @@ bd close <id>         # Complete work
 - Run `bd prime` for detailed command reference and session close protocol
 - Use `bd remember` for persistent knowledge — do NOT use MEMORY.md files
 
-**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Pull before you start, push before you leave a machine: `bd dolt pull` / `bd dolt push` — see `docs/beads-sync.md`.
+**Architecture in one line:** issues live in a local Dolt DB; sync uses `refs/dolt/data` on your git remote; there is no JSONL export (retired 2026-12-02). Run `bd dolt push` at the end of a session, alongside `git push` — see `docs/beads-sync.md`.
 
 ## Agent Context Profiles
 
