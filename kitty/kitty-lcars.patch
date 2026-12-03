@@ -1,5 +1,5 @@
 diff --git a/kitty/boss.py b/kitty/boss.py
-index 4f4a1d9bd..7eb233431 100644
+index 4f4a1d9bd94..7eb2334315c 100644
 --- a/kitty/boss.py
 +++ b/kitty/boss.py
 @@ -3557,6 +3557,11 @@ def load_config_file(self, *paths: str, apply_overrides: bool = True, overrides:
@@ -25,7 +25,7 @@ index 4f4a1d9bd..7eb233431 100644
          from .shaders.slang import clear_caches
  
 diff --git a/kitty/fast_data_types.pyi b/kitty/fast_data_types.pyi
-index 0831e6b5f..b21458848 100644
+index 0831e6b5f3e..b2145884885 100644
 --- a/kitty/fast_data_types.pyi
 +++ b/kitty/fast_data_types.pyi
 @@ -1095,6 +1095,8 @@ class Screen:
@@ -38,7 +38,7 @@ index 0831e6b5f..b21458848 100644
      def erase_last_command(self) -> bool: ...
      def set_progress(self, state: int, percent: int) -> None: ...
 diff --git a/kitty/graphics.c b/kitty/graphics.c
-index d2f5ceecb..69e236a07 100644
+index d2f5ceecb7b..69e236a071e 100644
 --- a/kitty/graphics.c
 +++ b/kitty/graphics.c
 @@ -934,8 +934,13 @@ initialize_load_data(
@@ -69,7 +69,7 @@ index d2f5ceecb..69e236a07 100644
  grman_has_images(GraphicsManager *self) {
      return self->num_of_below_refs + self->num_of_negative_refs + self->num_of_positive_refs > 0;
 diff --git a/kitty/graphics.h b/kitty/graphics.h
-index f120e5315..072a1d984 100644
+index f120e531585..072a1d984db 100644
 --- a/kitty/graphics.h
 +++ b/kitty/graphics.h
 @@ -168,6 +168,9 @@ typedef struct {
@@ -89,8 +89,109 @@ index f120e5315..072a1d984 100644
 +void grman_set_os_window_id(GraphicsManager *self, id_type id);
  bool grman_has_images(GraphicsManager *self);
  GraphicsRenderData grman_render_data(GraphicsManager *self);
+diff --git a/kitty/options/definition.py b/kitty/options/definition.py
+index 5f8cf48e014..393cf7e9250 100644
+--- a/kitty/options/definition.py
++++ b/kitty/options/definition.py
+@@ -2190,6 +2190,21 @@
+ """,
+ )
+ 
++opt(
++    'tab_bar_rows',
++    '1',
++    option_type='positive_int',
++    ctype='uint',
++    long_text="""
++The height of the tab bar, in cells, for tab bars at the top or bottom (see
++:opt:`tab_bar_edge`). The built-in tab bar styles only draw on the first row,
++the extra rows are for a :code:`custom` :opt:`tab_bar_style`, whose
++:code:`draw_tab()` function can move :code:`screen.cursor.y` to draw on them.
++The cursor is returned to the first row before every call to
++:code:`draw_tab()`.
++""",
++)
++
+ opt(
+     'tab_bar_style',
+     'fade',
+diff --git a/kitty/options/parse.py b/kitty/options/parse.py
+index f8cf951617d..6b0f76a71eb 100644
+--- a/kitty/options/parse.py
++++ b/kitty/options/parse.py
+@@ -1407,6 +1407,9 @@ def tab_bar_margin_width(self, val: str, ans: dict[str, typing.Any]) -> None:
+     def tab_bar_min_tabs(self, val: str, ans: dict[str, typing.Any]) -> None:
+         ans['tab_bar_min_tabs'] = tab_bar_min_tabs(val)
+ 
++    def tab_bar_rows(self, val: str, ans: dict[str, typing.Any]) -> None:
++        ans['tab_bar_rows'] = positive_int(val)
++
+     def tab_bar_show_new_tab_button(self, val: str, ans: dict[str, typing.Any]) -> None:
+         ans['tab_bar_show_new_tab_button'] = to_bool(val)
+ 
+diff --git a/kitty/options/to-c-generated.h b/kitty/options/to-c-generated.h
+index 1741319a9ae..076188fa5d9 100644
+--- a/kitty/options/to-c-generated.h
++++ b/kitty/options/to-c-generated.h
+@@ -4,6 +4,7 @@
+ #include "to-c.h"
+ 
+ 
++
+ static void
+ convert_from_python_font_size(PyObject *val, Options *opts) {
+     opts->font_size = PyFloat_AsDouble(val);
+@@ -1135,6 +1136,19 @@ convert_from_opts_tab_bar_margin_height(PyObject *py_opts, Options *opts) {
+     Py_DECREF(ret);
+ }
+ 
++static void
++convert_from_python_tab_bar_rows(PyObject *val, Options *opts) {
++    opts->tab_bar_rows = PyLong_AsUnsignedLong(val);
++}
++
++static void
++convert_from_opts_tab_bar_rows(PyObject *py_opts, Options *opts) {
++    PyObject *ret = PyObject_GetAttrString(py_opts, "tab_bar_rows");
++    if (ret == NULL) return;
++    convert_from_python_tab_bar_rows(ret, opts);
++    Py_DECREF(ret);
++}
++
+ static void
+ convert_from_python_tab_bar_style(PyObject *val, Options *opts) {
+     tab_bar_style(val, opts);
+@@ -1753,6 +1767,8 @@ convert_opts_from_python_opts(PyObject *py_opts, Options *opts) {
+     if (PyErr_Occurred()) return false;
+     convert_from_opts_tab_bar_margin_height(py_opts, opts);
+     if (PyErr_Occurred()) return false;
++    convert_from_opts_tab_bar_rows(py_opts, opts);
++    if (PyErr_Occurred()) return false;
+     convert_from_opts_tab_bar_style(py_opts, opts);
+     if (PyErr_Occurred()) return false;
+     convert_from_opts_tab_title_max_length(py_opts, opts);
+diff --git a/kitty/options/types.py b/kitty/options/types.py
+index 386e830df37..cd3c36484aa 100644
+--- a/kitty/options/types.py
++++ b/kitty/options/types.py
+@@ -475,6 +475,7 @@
+     'tab_bar_margin_height',
+     'tab_bar_margin_width',
+     'tab_bar_min_tabs',
++    'tab_bar_rows',
+     'tab_bar_show_new_tab_button',
+     'tab_bar_style',
+     'tab_fade',
+@@ -691,6 +692,7 @@ class Options:
+     tab_bar_margin_height: TabBarMarginHeight = TabBarMarginHeight(outer=0, inner=0)
+     tab_bar_margin_width: float = 0
+     tab_bar_min_tabs: int = 2
++    tab_bar_rows: int = 1
+     tab_bar_show_new_tab_button: bool = False
+     tab_bar_style: choices_for_tab_bar_style = 'fade'
+     tab_fade: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
 diff --git a/kitty/screen.c b/kitty/screen.c
-index 6010c35a1..160db2d3f 100644
+index 6010c35a19d..160db2d3f43 100644
 --- a/kitty/screen.c
 +++ b/kitty/screen.c
 @@ -7083,6 +7083,38 @@ test_parse_written_data(Screen *screen, PyObject *args) {
@@ -140,8 +241,66 @@ index 6010c35a1..160db2d3f 100644
      MND(line_edge_colors, METH_NOARGS) MND(ime_text_around_cursor, METH_NOARGS) MND(line, METH_O) MND(dump_lines_with_attrs, METH_VARARGS)
          MND(cpu_cells, METH_VARARGS) MND(cursor_at_prompt, METH_NOARGS){"visual_line", (PyCFunction)pyvisual_line, METH_VARARGS, ""},
      MND(current_url_text, METH_NOARGS) MND(draw, METH_O) MND(apply_sgr, METH_O) MND(cursor_position, METH_VARARGS) MND(erase_last_command, METH_NOARGS)
+diff --git a/kitty/state.c b/kitty/state.c
+index eb85a168eb3..f92f790173b 100644
+--- a/kitty/state.c
++++ b/kitty/state.c
+@@ -774,20 +774,22 @@ os_window_regions(const OSWindow *os_window, Region *central, Region *tab_bar) {
+     if (!OPT(tab_bar_hidden) && os_window->num_tabs && !os_window->has_too_few_tabs) {
+         long margin_outer = pt_to_px_for_os_window(OPT(tab_bar_margin_height.outer), os_window);
+         long margin_inner = pt_to_px_for_os_window(OPT(tab_bar_margin_height.inner), os_window);
++        // Only used for horizontal tab bars
++        unsigned cell_area_height = MAX(1u, OPT(tab_bar_rows)) * os_window->fonts_data->fcm.cell_height;
+         central->left = 0;
+         central->right = os_window->viewport_width;
+         central->top = 0;
+         central->bottom = os_window->viewport_height;
+         switch (OPT(tab_bar_edge)) {
+             case TOP_EDGE: {
+-                unsigned tab_bar_height = os_window->fonts_data->fcm.cell_height + margin_inner + margin_outer;
++                unsigned tab_bar_height = cell_area_height + margin_inner + margin_outer;
+                 central->top = tab_bar_height;
+                 central->bottom = os_window->viewport_height;
+                 central->top = MIN(central->top, central->bottom);
+                 tab_bar->top = margin_outer;
+                 tab_bar->left = central->left;
+                 tab_bar->right = central->right;
+-                tab_bar->bottom = tab_bar->top + os_window->fonts_data->fcm.cell_height;
++                tab_bar->bottom = tab_bar->top + cell_area_height;
+                 break;
+             }
+             case LEFT_EDGE: {
+@@ -819,14 +821,14 @@ os_window_regions(const OSWindow *os_window, Region *central, Region *tab_bar) {
+                 break;
+             }
+             default: {
+-                unsigned tab_bar_height = os_window->fonts_data->fcm.cell_height + margin_inner + margin_outer;
++                unsigned tab_bar_height = cell_area_height + margin_inner + margin_outer;
+                 central->top = 0;
+                 long bottom = os_window->viewport_height - tab_bar_height;
+                 central->bottom = MAX(0, bottom);
+                 tab_bar->top = central->bottom + margin_inner;
+                 tab_bar->left = central->left;
+                 tab_bar->right = central->right;
+-                tab_bar->bottom = tab_bar->top + os_window->fonts_data->fcm.cell_height;
++                tab_bar->bottom = tab_bar->top + cell_area_height;
+                 break;
+             }
+         }
+diff --git a/kitty/state.h b/kitty/state.h
+index 3ce002f6d45..a0361faff33 100644
+--- a/kitty/state.h
++++ b/kitty/state.h
+@@ -155,6 +155,7 @@ typedef struct Options {
+     struct {
+         double outer, inner;
+     } tab_bar_margin_height;
++    unsigned int tab_bar_rows;
+     long macos_menubar_title_max_length;
+     int macos_colorspace;
+     struct {
 diff --git a/kitty/tab_bar.py b/kitty/tab_bar.py
-index 6ed914863..6b6d9ff73 100644
+index 6ed914863e8..db4bbc81ede 100644
 --- a/kitty/tab_bar.py
 +++ b/kitty/tab_bar.py
 @@ -781,6 +781,7 @@ def apply_options(self) -> None:
@@ -152,8 +311,37 @@ index 6ed914863..6b6d9ff73 100644
          else:
              s = self.screen
          s.color_profile.default_fg = opts.inactive_tab_foreground
+@@ -972,7 +973,7 @@ def layout(self) -> None:
+         else:
+             available_width = tab_bar.width - 2 * self.margin_width
+             ncells = max(4, available_width // cell_width)
+-            s.resize(1, ncells)
++            s.resize(max(1, min(get_options().tab_bar_rows, tab_bar.height // cell_height)), ncells)
+             s.reset_mode(DECAWM)
+             cell_area_width = ncells * cell_width
+             available_width_for_left_margin = max(0, tab_bar.width - self.margin_width - cell_area_width)
+@@ -1018,6 +1019,8 @@ def draw_tab(i: int, tab: TabBarData, cell_ranges: list[TabExtent], max_tab_leng
+             s.cursor.bold, s.cursor.italic = self.active_font_style if tab.is_active else self.inactive_font_style
+             before = s.cursor.x
+             end = self.draw_func(self.draw_data, s, tab, before, max_tab_length, i + 1, tab is last_tab, ed)
++            # A custom draw function may have drawn on the extra rows of a multi-row tab bar
++            s.cursor.y = 0
+             s.cursor.bg = s.cursor.fg = 0
+             cell_ranges.append(TabExtent(tab_id=tab.tab_id, x=CellRange(before, end)))
+             if not ed.for_layout and tab is not last_tab and s.cursor.x > s.columns - max_tab_lengths[i + 1]:
+@@ -1057,8 +1060,8 @@ def draw_tab(i: int, tab: TabBarData, cell_ranges: list[TabExtent], max_tab_leng
+                         for i in over_achievers:
+                             max_tab_lengths[i] += amt_per_over_achiever
+ 
+-        s.cursor.x = 0
+-        s.erase_in_line(2, False)
++        s.cursor.x = s.cursor.y = 0
++        s.erase_in_display(2, False)
+         cr: list[TabExtent] = []
+         ed.for_layout = False
+         for i, t in enumerate(data):
 diff --git a/kitty/window_title_bar.py b/kitty/window_title_bar.py
-index 7202868c6..467f19a62 100644
+index 7202868c6a1..467f19a6210 100644
 --- a/kitty/window_title_bar.py
 +++ b/kitty/window_title_bar.py
 @@ -124,6 +124,7 @@ def __init__(self, os_window_id: int, cell_width: int, cell_height: int):

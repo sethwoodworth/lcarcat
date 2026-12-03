@@ -140,10 +140,18 @@ window that loaded it.
 ## kitty-lcars: the patched build
 
 **State as of 2026-12-02: experimental, parked, macOS-only.** Written on the Mac
-in September 2026 and committed here from that machine's uncommitted working
-tree. Nothing in this section is deployed or used by the stock setup.
+in September 2026. Nothing in this section is deployed or used by the stock
+setup.
 
-kitty-lcars is kitty built from a local checkout (`~/code/kitty` on the Mac)
+**Source of truth: the fork.** All the kitty changes are one commit,
+[`8b2b726`](https://github.com/sethwoodworth/kitty/commit/8b2b726281c001e60e1e49ab5c0a6c584b90d201)
+"patch kitty for images in tab bar", on `master` of
+<https://github.com/sethwoodworth/kitty>. Its parent is upstream kitty `master`
+at `62c73ac` (2026-10-01) — 120 commits after v0.49.0, before v0.50.0.
+`kitty/kitty-lcars.patch` is that commit's diff, kept here so the repo stands
+alone; if the two ever differ, the fork wins.
+
+kitty-lcars is kitty built from a checkout of that fork (`~/code/kitty`)
 with lcarcat's changes applied, installed as a separately named app beside the
 stock kitty so the two never share a config. It exists to prototype what
 lcarcat-bub.4 and lcarcat-bub.5 propose upstream, and to try a two-row,
@@ -153,7 +161,7 @@ image-drawn tab bar on top of them.
 
 | File | What it is |
 |------|-----------|
-| `kitty/kitty-lcars.patch` | The kitty source changes, as a diff against the checkout (see below) |
+| `kitty/kitty-lcars.patch` | The kitty source changes: the diff of fork commit `8b2b726` against `62c73ac` (see below) |
 | `kitty/install_kitty_lcars.sh` | Builds `~/code/kitty` (`./dev.sh build`) and installs `~/Applications/kitty-lcars.app` with its own config directory |
 | `generate/gen_app_icon.py` | Draws the app icon (the kitty logo in an LCARS frame); the install script turns it into an `.icns` |
 | `kitty/tab_bar_images.py` | **Experimental** two-row tab bar drawn with images. A `tab_bar.py` for kitty-lcars only |
@@ -162,7 +170,7 @@ image-drawn tab bar on top of them.
 
 ### What `kitty-lcars.patch` contains
 
-Seven files in the kitty tree, two independent changes:
+Thirteen files in the kitty tree, three independent changes:
 
 1. **Reload ordering** (`kitty/boss.py`) — calls `tab_bar.clear_caches()`
    before `apply_new_options()`, so one config reload picks up an edited
@@ -178,15 +186,24 @@ Seven files in the kitty tree, two independent changes:
    - `Screen.process_bytes()` is a supported way to feed escape codes into such
      a screen, replacing the test-only write-buffer dance described under
      "Everything short of that step works".
+3. **A multi-row tab bar** (`options/definition.py`, `options/parse.py`,
+   `options/to-c-generated.h`, `options/types.py`, `state.c`, `state.h`, and
+   more of `tab_bar.py`) — a new `tab_bar_rows` option, default `1`, for top-
+   or bottom-edge tab bars:
+   - `os_window_regions` sizes the tab bar region at `tab_bar_rows` cell
+     heights instead of one.
+   - `TabBar.layout` resizes the strip's screen to that many lines (clamped to
+     what fits), and the whole screen is erased before each redraw rather
+     than one line.
+   - The built-in styles still draw on row 0; a `custom` `draw_tab` may move
+     `screen.cursor.y` to draw on the extra rows, and the cursor is put back on
+     row 0 before every call.
+   Stock kitty rejects `tab_bar_rows`, which is why `tab_bar_images.py` is
+   kitty-lcars only. Change 3 has no bead about proposing it upstream.
 
-**What it does not contain: `tab_bar_rows`.** `tab_bar_images.py`, the
-install script and the sandbox all set `tab_bar_rows 2`, a kitty option they
-describe as added by the patched build — and stock kitty rejects it. No hunk in
-the patch adds it. So the patch on its own does not reproduce the build these
-files were written against; the missing change is presumably still only in the
-Mac's `~/code/kitty`. The patch also does not record which kitty commit it
-applies to. lcarcat-bub.4's notes place the reload fix on branch
-`fix-tab-bar-reload-order` there, uncommitted, against 0.48.2-era source.
+Until 2026-12-02 the repo's patch held only changes 1 and 2; `tab_bar_rows`
+existed only in the Mac's `~/code/kitty` (lcarcat-bub.6) until it was committed
+to the fork.
 
 ### How the installed app is wired (macOS)
 
@@ -222,9 +239,8 @@ appends the traceback to `tab_bar_images.log` beside the loaded `tab_bar.py`.
 None of it runs as written: the install script uses `plutil`, `sips`,
 `iconutil`, `codesign` and `lsregister`, and the sandbox looks for the binary
 at `~/Applications/kitty-lcars.app` (override with `KITTY_LCARS`). A Linux
-kitty-lcars needs a kitty checkout with the full change set (including
-`tab_bar_rows`), `./dev.sh build`, and a launcher that sets
-`KITTY_CONFIG_DIRECTORY`. `tab_bar_images.py` and `tab_bar_assets.py` are
+kitty-lcars needs a clone of the fork at `8b2b726`, `./dev.sh build`, and a
+launcher that sets `KITTY_CONFIG_DIRECTORY`. `tab_bar_images.py` and `tab_bar_assets.py` are
 platform-neutral Python, but the labels need a block-letter font, and
 `generate/gen_block_text.py`'s `FONT_CANDIDATES` lists only macOS and Homebrew
 paths. On a Linux machine without one, `tab_bar_assets.py` fails with *"no
