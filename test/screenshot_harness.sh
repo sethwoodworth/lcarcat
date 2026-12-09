@@ -20,7 +20,68 @@ PID_FILE="${LCARCAT_TEST_PID_FILE:-${SOCK_PATH}.pid}"
 SHOT_DIR="${LCARCAT_SHOT_DIR:-/tmp/lcarcat-screenshots}"
 TEST_CONF="${LCARCAT_TEST_CONF:-$REPO/test/kitty_test.conf}"
 
+# Capture backend. "macos" uses screencapture on the live desktop; "sway" runs the
+# test kitty inside a private headless sway and captures it with grim (the Linux
+# default; rationale in docs/architecture-decisions.md). Override with
+# LCARCAT_CAPTURE_BACKEND=macos|sway.
+if [ -n "${LCARCAT_CAPTURE_BACKEND:-}" ]; then
+    BACKEND="$LCARCAT_CAPTURE_BACKEND"
+elif [ "$(uname -s)" = "Darwin" ]; then
+    BACKEND=macos
+else
+    BACKEND=sway
+fi
+# The headless output. grim returns device pixels, so these are the PNG's size
+# divided by nothing: size is the PNG size, scale only changes the cell size.
+SWAY_SIZE="${LCARCAT_SWAY_SIZE:-1600x1000}"
+SWAY_SCALE="${LCARCAT_SWAY_SCALE:-1}"
+SWAY_STATE="${SOCK_PATH}.sway"   # lines: sway pid, wayland display name
+
 _kitty_at() { kitty @ --to "$SOCK" "$@"; }
+
+# Start a private headless sway and record its pid and wayland display.
+_sway_start() {
+    for tool in sway grim; do
+        command -v "$tool" >/dev/null 2>&1 || {
+            echo "ERROR: '$tool' not found; the Linux backend needs: sudo apt install sway grim" >&2
+            exit 1
+        }
+    done
+    : "${XDG_RUNTIME_DIR:?XDG_RUNTIME_DIR must be set for the sway backend}"
+    local conf="${SOCK_PATH}.sway.conf" log="${SOCK_PATH}.sway.log" pid disp=""
+    printf 'output HEADLESS-1 mode %s scale %s\ndefault_border none\n' \
+        "$SWAY_SIZE" "$SWAY_SCALE" > "$conf"
+    # -V makes sway log the display name it picked; no guessing among wayland-N.
+    WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+        sway -V -c "$conf" > "$log" 2>&1 &
+    pid=$!
+    for i in $(seq 1 40); do
+        disp="$(grep -o "wayland display '[^']*'" "$log" 2>/dev/null | head -n1 | cut -d"'" -f2 || true)"
+        [ -n "$disp" ] && [ -S "$XDG_RUNTIME_DIR/$disp" ] && break
+        disp=""
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.25
+    done
+    if [ -z "$disp" ]; then
+        echo "ERROR: headless sway did not come up; see $log" >&2
+        kill "$pid" 2>/dev/null || true
+        exit 1
+    fi
+    printf '%s\n%s\n' "$pid" "$disp" > "$SWAY_STATE"
+}
+
+_sway_display() { sed -n 2p "$SWAY_STATE" 2>/dev/null; }
+
+_sway_stop() {
+    [ -f "$SWAY_STATE" ] || return 0
+    local pid; pid="$(sed -n 1p "$SWAY_STATE" 2>/dev/null || true)"
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+        kill -TERM "$pid" 2>/dev/null || true
+        for i in $(seq 1 20); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+        kill -KILL "$pid" 2>/dev/null || true
+    fi
+    rm -f "$SWAY_STATE" "${SOCK_PATH}.sway.conf" "${SOCK_PATH}.sway.log"
+}
 
 # Find the kitty process bound to our unique --listen-on socket.
 # Returns empty string if none is running.
@@ -42,6 +103,10 @@ cmd="${1:-}"
 
 case "$cmd" in
   launch)
+    if [ "$BACKEND" = sway ]; then
+        _sway_start
+        export WAYLAND_DISPLAY="$(_sway_display)"
+    fi
     kitty \
       --title=LCARCAT-TEST \
       --listen-on="$SOCK" \
@@ -55,6 +120,7 @@ case "$cmd" in
     done
     if [ ! -S "$SOCK_PATH" ]; then
       echo "ERROR: kitty socket never appeared at $SOCK_PATH" >&2
+      [ "$BACKEND" = sway ] && _sway_stop
       exit 1
     fi
     # Wait for zsh to finish startup. The lcars precmd fires a CSI 16t cell-size
@@ -72,7 +138,7 @@ case "$cmd" in
     # Move window to the external display if LCARCAT_TEST_DISPLAY=external is set.
     # The Dell P2715Q sits at NSScreen origin (-192, 1117) in logical points.
     # We move by PID rather than window title since kitty may override the title.
-    if [[ "${LCARCAT_TEST_DISPLAY:-}" == "external" ]]; then
+    if [[ "$BACKEND" == "macos" && "${LCARCAT_TEST_DISPLAY:-}" == "external" ]]; then
       sleep 0.5  # give the window time to appear before moving it
       move_pid="$(cat "$PID_FILE" 2>/dev/null || true)"
       if [[ -n "$move_pid" ]]; then
@@ -95,6 +161,27 @@ APPLESCRIPT
     label="${2:-unlabeled}"
     outfile="$SHOT_DIR/${label}.png"
     rm -f "$outfile"
+    if [ "$BACKEND" = sway ]; then
+      # The sway output holds only the fullscreen test kitty, so the whole output
+      # is the window: origin (0,0) = cell (0,0), in device pixels. Same
+      # retry-until-non-empty discipline as the macOS path.
+      disp="$(_sway_display)"
+      if [ -z "$disp" ]; then
+        echo "ERROR: no headless sway recorded at $SWAY_STATE; run 'launch' first" >&2
+        exit 1
+      fi
+      sleep 0.4
+      for attempt in 1 2 3; do
+        WAYLAND_DISPLAY="$disp" grim "$outfile" 2>/dev/null || true
+        if [ -s "$outfile" ]; then
+          echo "$outfile"
+          exit 0
+        fi
+        [ "$attempt" -lt 3 ] && sleep 1
+      done
+      echo "ERROR: grim produced nothing after 3 attempts (display $disp)." >&2
+      exit 1
+    fi
     # screencapture fails intermittently with "could not create image from
     # window" — sometimes a stale window id from a previous kitty, sometimes the
     # Screen Recording permission, and sometimes nothing identifiable that a
@@ -206,6 +293,7 @@ APPLESCRIPT
       fi
     fi
 
+    _sway_stop
     rm -f "$SOCK_PATH" "$PID_FILE"
     ;;
 
