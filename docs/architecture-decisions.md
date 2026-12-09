@@ -19,6 +19,33 @@
 
 ---
 
+## Linux screenshot backend: headless sway + grim
+
+**Status:** Under Review (2026-12-09) — decided, not yet measured; the spike confirms or reverses it
+**Bead:** lcarcat-axe.1 (epic lcarcat-axe)
+
+### Context
+
+The harness photographs a kitty window and measures pixels. On macOS that is `screencapture -l<window id>`. Wayland has no equivalent: a client cannot screenshot another client's window, only ask the compositor. KWin (Plasma 5.27) does not implement `wlr-screencopy`, so `grim` cannot see the live desktop.
+
+The pixel tools assume origin (0,0) is cell (0,0) and that a cell is a fixed number of device pixels. The laptop panel is 2256x1504 at a fractional 1.5x scale, and a live capture depends on focus and on whatever else is on screen.
+
+### Decision
+
+Run the test kitty inside a headless `sway` (`WLR_BACKENDS=headless`, a virtual output of chosen size and integer scale) and capture with `grim`. sway 1.7 and grim are installed (Seth, 2026-12-09).
+
+Rejected for now, kept as fallbacks: `spectacle -b -a` on the live desktop (no install, but focus- and scale-dependent), and a nested `kwin_wayland --virtual` (no install, unproven).
+
+### Consequences
+
+- Geometry is pinned: same output size, integer scale, no focus dependence, and the user's desktop is never touched.
+- It is not the user's real display. Bugs that appear only at 1.5x fractional scale will not show in these captures.
+- Rendering may be software (Mesa llvmpipe). Cell layout and image placement come from kitty's own logic and should match, but glyph antialiasing may differ by a few edge pixels, which matters to 1-pixel assertions, and software rendering is slower, so fixed sleeps may need to grow. Unverified.
+- Open for the spike: output size and scale (scale 2 is nearer the Mac references, but cells will not be 19x38 at the same `font_size`), window placement, kitty under software GL, and whether to regenerate references for the new geometry.
+- If kitty will not run under headless sway, or antialiasing differences exceed about one pixel, fall back to the alternatives above and supersede this entry.
+
+---
+
 ## ANSI rendering: baleia.nvim over float-per-block or line-copy
 
 **Status:** Accepted (2026-08-20)

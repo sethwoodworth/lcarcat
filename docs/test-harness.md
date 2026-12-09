@@ -10,6 +10,12 @@ interaction patterns specifically see [`docs/nvim-harness.md`](nvim-harness.md).
 
 ---
 
+## Capture backend on Linux
+
+The macOS path (`screencapture -l`) is described below. On Linux/Wayland the harness is being ported to a headless `sway` + `grim` backend; the reasoning and alternatives are in [`docs/architecture-decisions.md`](architecture-decisions.md), and the mechanics land here when `lcarcat-axe.2` does.
+
+---
+
 ## test/screenshot_harness.sh
 
 Drives a detached kitty instance via `kitty @ --to SOCK` remote control. Captures screenshots via macOS `screencapture -l <CGWindowID>`.
