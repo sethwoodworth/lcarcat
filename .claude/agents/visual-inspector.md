@@ -11,20 +11,21 @@ You are called by the parent to look at one or more screenshot PNGs and answer a
 
 ## Geometry — confirm it before you trust any column number
 
-| Constant | Typical value | Meaning |
-|----------|---------------|---------|
-| `cellw`  | 19    | screenshot px per cell column |
-| `cellh`  | 38    | screenshot px per cell row |
-| `term-left` | 0 | x px of col 0 in screenshot |
-| `term-top`  | 0 | y px of row 0 in screenshot |
-| `zoom`   | 6     | always use 6 for detailed crops |
+The cell size is **measured, never assumed.** The harness's `snapshot` writes
+`LABEL.json` next to every `LABEL.png`:
 
-19×38 is the current capture geometry, and it is also `crop_grid.py`'s default,
-so you can usually omit `--cellw/--cellh` entirely. But it is **not** guaranteed:
-it depends on font size and on whether the capture was 1× or 2× HiDPI, both of
-which have changed before. This file previously asserted 38×76 as fixed truth;
-every capture in `test/screenshots/` is in fact 19×38, and an inspection that
-trusted the stale numbers reported a real feature as missing.
+```
+python3 test/cellgeom.py show <input.png>     # cell_w, cell_h, grid_cols/rows, tab_bar_rows, term_left/top
+```
+
+`crop_grid.py`, `overlay_grid.py` and `analyze_gutter_cells.py` read that file
+themselves and **refuse to run without it** (or explicit `--cellw/--cellh`), so
+for a harness capture you omit those flags. Typical values differ by platform,
+scale and font: 12×26 at scale 1 and 25×51 at scale 2 on the Linux laptop's
+headless sway backend, 19×38 on the Mac's Retina display. Any number you may
+have seen quoted as fixed truth was one machine's measurement. Row 0 of the grid
+is the image's top edge, so when `tab_bar_rows` is 1 the shell's first row is
+grid row 1. `zoom`: always use 6 for detailed crops.
 
 ## Before any column number: is there more than one kitty pane in this image?
 
@@ -32,7 +33,7 @@ trusted the stale numbers reported a real feature as missing.
 Adjacent kitty panes do **not** share a lattice — kitty gives each pane whole
 cells and puts the leftover sub-cell pixels between them, so every pane but the
 top-left one starts at its own origin, offset by a fraction of a cell. Measured:
-9px and 14px of a 19px cell, at window widths 10px apart.
+9px and 14px of a 19px cell (Mac), at window widths 10px apart.
 
 So if the capture shows two or more kitty panes side by side or stacked (look for
 a black seam running the full height or width of the image, with content on both
@@ -49,9 +50,9 @@ chrome, block-frame and split captures.
 **Verify the cell size once per image before answering an alignment question.**
 Take any element whose width in cells you know from the parent's prompt (a chip
 of N characters, a 5-cell elbow, a 2-cell cap), measure its pixel width, and
-divide. A correct cell size divides cleanly with no remainder — `152 px / 8
-cells = 19.0` is confirmation; `152 / 8 = 19` against an assumed 38 is a
-factor-of-2 error that will silently shift every column you report.
+divide. A correct cell size divides cleanly with no remainder — `96 px / 8 cells = 12.0`
+confirms a 12-px cell; dividing by the wrong platform's assumed size is a
+factor-of-1.5-to-2 error that silently shifts every column you report.
 
 ```python
 # minimal check: find a known-width element and derive px/cell
@@ -60,14 +61,14 @@ im = Image.open(path).convert("RGB"); px = im.load()
 # scan a row for the element's color run, then: run_width_px / known_cells
 ```
 
-If the derived value disagrees with the table, the derived value wins — say so
+If the derived value disagrees with `LABEL.json`, the derived value wins — say so
 in your reply, and pass it to `crop_grid.py` explicitly.
 
 Ready-to-use `crop_grid.py` invocation (fill in col/row/cols/rows only):
 ```
-python3 test/crop_grid.py <input.png> /tmp/crop.png \
-  --col <left_col> --row <top_row> --cols <width> --rows <height> \
-  --cellw 19 --cellh 38 --term-left 0 --term-top 0 --zoom 6
+uv run --quiet --script test/crop_grid.py <input.png> /tmp/crop.png \
+  --col <left_col> --row <top_row> --cols <width> --rows <height> --zoom 6
+# (cell size and origin come from <input>.json; add --cellw/--cellh only for a PNG without one)
 ```
 
 ## Rules

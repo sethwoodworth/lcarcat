@@ -3,7 +3,8 @@
 #
 # Subcommands:
 #   launch                  Start a detached test kitty instance
-#   snapshot LABEL          Capture the kitty window to $SHOT_DIR/LABEL.png; prints path
+#   snapshot LABEL          Capture the kitty window to $SHOT_DIR/LABEL.png (+ LABEL.json, the
+#                           measured cell size); prints the PNG path
 #   wait-for-text PAT [SEC] Block until the pane's text matches PAT (default 30s)
 #   launch-nvim-vsplit FILE Open nvim with FILE in a vsplit (left pane); focus goes to new window
 #   launch-cmd-buffer       Open the nvim command buffer split (replicates ctrl+a>b)
@@ -68,6 +69,15 @@ _sway_start() {
         exit 1
     fi
     printf '%s\n%s\n' "$pid" "$disp" > "$SWAY_STATE"
+}
+
+# Write LABEL.json next to a capture: the measured cell size the pixel tools use
+# (test/cellgeom.py). Runs AFTER the capture, because it opens a short-lived
+# overlay window in kitty. Best effort: a failure warns, it does not fail the
+# snapshot, but the tools will then refuse to guess a cell size.
+_write_geom() {
+    python3 "$REPO/test/cellgeom.py" write --sock "$SOCK" --png "$1" --backend "$BACKEND" >/dev/null \
+        || echo "WARN: could not measure the cell size for $1; pass --cellw/--cellh to the tools" >&2
 }
 
 _sway_display() { sed -n 2p "$SWAY_STATE" 2>/dev/null; }
@@ -174,6 +184,7 @@ APPLESCRIPT
       for attempt in 1 2 3; do
         WAYLAND_DISPLAY="$disp" grim "$outfile" 2>/dev/null || true
         if [ -s "$outfile" ]; then
+          _write_geom "$outfile"
           echo "$outfile"
           exit 0
         fi
@@ -198,6 +209,7 @@ APPLESCRIPT
       # terminal content at device pixel resolution, origin (0,0) = cell (0,0).
       screencapture -l"$win_id" -x "$outfile" 2>/dev/null || true
       if [ -s "$outfile" ]; then
+        _write_geom "$outfile"
         echo "$outfile"
         exit 0
       fi

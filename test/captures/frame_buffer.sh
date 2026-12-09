@@ -52,7 +52,7 @@ nvim_check_messages "$SOCK" "$WIN" "frame-buffer"
 "$H" snapshot "frame-buffer-top"
 RAW="$SHOT_DIR/frame-buffer-top.png"
 GRID="$SHOT_DIR/frame-buffer-top-grid.png"
-python3 "$REPO/test/overlay_grid.py" "$RAW" "$GRID" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$RAW" "$GRID" >/dev/null
 echo "Captured: $RAW"
 echo "Captured: $GRID"
 
@@ -62,7 +62,7 @@ sleep 0.3
 "$H" snapshot "frame-buffer-bottom"
 RAW2="$SHOT_DIR/frame-buffer-bottom.png"
 GRID2="$SHOT_DIR/frame-buffer-bottom-grid.png"
-python3 "$REPO/test/overlay_grid.py" "$RAW2" "$GRID2" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$RAW2" "$GRID2" >/dev/null
 echo "Captured: $RAW2"
 echo "Captured: $GRID2"
 

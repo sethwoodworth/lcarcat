@@ -37,7 +37,7 @@ nvim_check_messages "$SOCK" "$WIN" "frame-renderer"
 "$H" snapshot "frame-renderer-all"
 RAW="$SHOT_DIR/frame-renderer-all.png"
 GRID="$SHOT_DIR/frame-renderer-all-grid.png"
-python3 "$REPO/test/overlay_grid.py" "$RAW" "$GRID" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$RAW" "$GRID" >/dev/null
 echo "Captured: $RAW"
 echo "Captured: $GRID"
 

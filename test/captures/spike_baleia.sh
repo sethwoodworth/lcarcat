@@ -55,7 +55,7 @@ raw1="$SHOT_DIR/ansi_colors.png"
 grid1="$SHOT_DIR/ansi_colors-grid.png"
 "$H" snapshot "ansi_colors"
 echo "Captured: $raw1"
-python3 "$REPO/test/overlay_grid.py" "$raw1" "$grid1" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$raw1" "$grid1" >/dev/null
 echo "Captured: $grid1"
 
 # ── scroll to summary rows — PASS/FAIL lines ──────────────────────────────
@@ -67,7 +67,7 @@ raw2="$SHOT_DIR/summary.png"
 grid2="$SHOT_DIR/summary-grid.png"
 "$H" snapshot "summary"
 echo "Captured: $raw2"
-python3 "$REPO/test/overlay_grid.py" "$raw2" "$grid2" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$raw2" "$grid2" >/dev/null
 echo "Captured: $grid2"
 
 echo ""

@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pillow"]
+# ///
 """Analyze the left edge of the LCARS prompt for pixel-level alignment.
 
 Reads a full screenshot PNG (Retina 2x, so 1 terminal pixel = 2 device pixels),

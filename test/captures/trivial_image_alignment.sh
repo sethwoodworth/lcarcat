@@ -21,6 +21,6 @@ trap '"$H" teardown >/dev/null 2>&1 || true' EXIT INT TERM
 "$H" launch
 sleep 1.5
 
-"$H" send-text "python3 $FIXTURE_PY"$'\n'
+"$H" send-text "uv run --quiet --script $FIXTURE_PY"$'\n'
 sleep 1.5
 "$H" snapshot "trivial-image-alignment"

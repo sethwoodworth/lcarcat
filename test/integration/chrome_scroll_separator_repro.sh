@@ -67,7 +67,7 @@ sleep 1; "$H" snapshot "B-scrolled"; sleep 1
 nvim_run_cmd "$SOCK" "$WIN" "redraw!"; sleep 1.2
 "$H" snapshot "C-after-redraw"; sleep 1
 
-python3 - "$GEO/layout.json" "$SHOT_DIR" <<'PYEOF'
+uv run --quiet --with pillow python - "$GEO/layout.json" "$SHOT_DIR" <<'PYEOF'
 import json, sys, os
 from PIL import Image
 

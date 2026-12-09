@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pillow"]
+# ///
 """Crop a screenshot to a cell-grid region and optionally zoom it up.
 
 SINGLE KITTY PANE ONLY. --col/--row are resolved against ONE lattice anchored at
@@ -15,15 +19,16 @@ Usage:
     --row R      top cell row    (0-indexed)
     --cols W     width in cells  (default: 10)
     --rows H     height in cells (default: 6)
-    [--cellw 19] device px per cell width  (default: 19)
-    [--cellh 38] device px per cell height (default: 38)
-    [--term-left 0]  x of col 0 (default: 0)
-    [--term-top  0]  y of row 0 (default: 0)
+    [--cellw PX] [--cellh PX]  device px per cell (default: measured, read from the
+                 capture's LABEL.json written by the harness's snapshot; no built-in
+                 default; the tool refuses to guess)
+    [--term-left PX] [--term-top PX]  origin of col/row 0 (default: LABEL.json, else 0)
     [--zoom N]   integer zoom factor (default: auto — each cell at least 40px wide)
 
 Grid lines and col/row labels are drawn on the output at every cell boundary.
 """
 import argparse
+import cellgeom
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -36,15 +41,12 @@ def main():
     ap.add_argument("--row",       type=int, required=True,  help="Top cell row")
     ap.add_argument("--cols",      type=int, default=10,     help="Width in cells (default: 10)")
     ap.add_argument("--rows",      type=int, default=6,      help="Height in cells (default: 6)")
-    ap.add_argument("--cellw",     type=int, default=19,     help="Device px per cell width (default: 19)")
-    ap.add_argument("--cellh",     type=int, default=38,     help="Device px per cell height (default: 38)")
-    ap.add_argument("--term-left", type=int, default=0,      help="X of col 0 (default: 0)")
-    ap.add_argument("--term-top",  type=int, default=0,      help="Y of row 0 (default: 0)")
+    cellgeom.add_args(ap)
     ap.add_argument("--zoom",      type=int, default=0,      help="Zoom factor (default: auto)")
     args = ap.parse_args()
 
-    cw, ch = args.cellw, args.cellh
-    tl, tt = args.term_left, args.term_top
+    cw, ch, tl, tt = cellgeom.resolve(
+        args.input, args.cellw, args.cellh, args.term_left, args.term_top)
 
     # Pixel bounds of the requested region in the source image
     x0 = tl + args.col  * cw

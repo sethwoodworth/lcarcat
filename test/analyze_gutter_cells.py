@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pillow"]
+# ///
 """Cell-grid-aware gutter color checker for LCARS screenshot tests.
 
 Samples the center pixel of each terminal cell in a named column (the gutter)
@@ -7,7 +11,7 @@ anti-aliasing and sub-pixel rendering at cell edges.
 
 Usage:
   analyze_gutter_cells.py <png>
-      [--cellw 19] [--cellh 38] [--scale 2]
+      [--cellw PX] [--cellh PX]   (default: measured, from the capture's LABEL.json)
       [--gutter-col 0]
       [--skip-rows N]       # rows to skip at the top (e.g. nvim winbar)
       [--skip-bottom N]     # rows to skip at the bottom (nvim statusline)
@@ -24,6 +28,7 @@ COLOR values understood by --expect-bg:
 """
 import sys
 import argparse
+import cellgeom
 import re
 from PIL import Image
 
@@ -92,9 +97,7 @@ def find_terminal_top(img, scan_x):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("png", help="Screenshot PNG path")
-    p.add_argument("--cellw",       type=int, default=19, help="Cell width in device pixels")
-    p.add_argument("--cellh",       type=int, default=38, help="Cell height in device pixels")
-    p.add_argument("--scale",       type=int, default=2,  help="Retina scale factor (1 or 2)")
+    cellgeom.add_args(p)
     p.add_argument("--gutter-col",  type=int, default=0,  help="Terminal column to sample (0-indexed)")
     p.add_argument("--skip-rows",   type=int, default=0,  help="Skip N cell rows from the top")
     p.add_argument("--skip-bottom", type=int, default=1,  help="Skip N cell rows from the bottom (default: 1 for statusline)")
@@ -104,8 +107,9 @@ def main():
 
     img = Image.open(args.png).convert("RGBA")
     W, H = img.size  # noqa: F841 — W used in cell-center bounds check below
-    cell_px_w = args.cellw * args.scale
-    cell_px_h = args.cellh * args.scale
+    # Measured cell size is already in device pixels: no scale factor.
+    cell_px_w, cell_px_h, _, _ = cellgeom.resolve(
+        args.png, args.cellw, args.cellh, args.term_left, args.term_top)
 
     # Column: x center of the gutter column
     col = args.gutter_col
@@ -124,7 +128,7 @@ def main():
 
     if args.verbose:
         print(f"PNG: {W}x{H} px  terminal_top={terminal_top}")
-        print(f"Cell: {cell_px_w}x{cell_px_h} px (scale={args.scale})")
+        print(f"Cell: {cell_px_w}x{cell_px_h} device px")
         print(f"Total rows: {total_rows}  sampling rows {args.skip_rows}..{total_rows - args.skip_bottom - 1}")
         print(f"Gutter column {col} center x={cx}")
         print(f"\n{'row':>4}  {'cy':>5}  {'color'}")

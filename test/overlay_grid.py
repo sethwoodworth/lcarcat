@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --quiet --script
+# /// script
+# requires-python = ">=3.9"
+# dependencies = ["pillow"]
+# ///
 """Annotate a screenshot PNG with a cell-boundary grid and col/row numbers.
 
 SINGLE KITTY PANE ONLY. This tool draws ONE lattice over the whole image: one
@@ -24,7 +28,7 @@ and --term-top explicitly (measured from a calibration screenshot) for reliable
 alignment. Fallback scanning is provided but unreliable — prefer explicit values.
 
 Calibrated values for test/kitty_test.conf (fullscreen, placement_strategy top-left, window_padding_width 0):
-  All tabs: --term-left 0 --term-top 0 --cellw 19 --cellh 38
+  Harness captures: no flags needed; the cell size comes from LABEL.json
 
   Fullscreen + placement_strategy top-left, WITH NO SPLITS, means cell (0,0) is
   always at pixel (0,0). Any remainder pixels land at the right/bottom edges.
@@ -32,14 +36,15 @@ Calibrated values for test/kitty_test.conf (fullscreen, placement_strategy top-l
 
 Usage:
   overlay_grid.py <input.png> <output.png>
-      [--cellw PX]         device pixels per cell width (default: 19)
-      [--cellh PX]         device pixels per cell height (default: 38)
+      [--cellw PX]         device pixels per cell width  (default: measured, LABEL.json)
+      [--cellh PX]         device pixels per cell height (default: measured, LABEL.json)
       [--term-left PX]     x of terminal col 0 left edge (default: 76)
       [--term-top PX]      y of terminal row 0 top edge (default: 108)
       [--label-every-n-cols N]   (default: 5)
       [--label-every-n-rows N]   (default: 3)
 """
 import argparse
+import cellgeom
 from PIL import Image, ImageDraw, ImageFont
 
 
@@ -48,18 +53,13 @@ def main():
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("input",  help="Input PNG path")
     ap.add_argument("output", help="Output PNG path")
-    ap.add_argument("--cellw",              type=int, default=19,  help="Device px per cell width (default: 19)")
-    ap.add_argument("--cellh",              type=int, default=38,  help="Device px per cell height (default: 38)")
-    ap.add_argument("--term-left",          type=int, default=0,   help="X of col 0 left edge in device px (default: 0)")
-    ap.add_argument("--term-top",           type=int, default=0,   help="Y of row 0 top edge in device px (default: 0 = fullscreen with placement_strategy top-left)")
+    cellgeom.add_args(ap)
     ap.add_argument("--label-every-n-cols", type=int, default=5,   help="Label every Nth column (default: 5)")
     ap.add_argument("--label-every-n-rows", type=int, default=3,   help="Label every Nth row (default: 3)")
     args = ap.parse_args()
 
-    cw = args.cellw
-    ch = args.cellh
-    term_left = args.term_left
-    term_top  = args.term_top
+    cw, ch, term_left, term_top = cellgeom.resolve(
+        args.input, args.cellw, args.cellh, args.term_left, args.term_top)
 
     img = Image.open(args.input).convert("RGBA")
     w, h = img.size

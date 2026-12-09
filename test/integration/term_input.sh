@@ -49,7 +49,7 @@ if [[ "${LCARCAT_SKIP_SCREENSHOTS:-0}" != "1" ]]; then
   "$H" snapshot "term-input-panel"
   RAW="$SHOT_DIR/term-input-panel.png"
   GRID="$SHOT_DIR/term-input-panel-grid.png"
-  python3 "$REPO/test/overlay_grid.py" "$RAW" "$GRID" >/dev/null
+  uv run --quiet --script "$REPO/test/overlay_grid.py" "$RAW" "$GRID" >/dev/null
   echo "Captured: $RAW"
   echo "Captured: $GRID"
 fi

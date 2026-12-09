@@ -105,7 +105,7 @@ for i in "${TAB_INDICES[@]}"; do
     fi
     echo "Captured: $raw"
     # Regenerate the grid overlay so it can never lag the raw shot.
-    python3 "$REPO/test/overlay_grid.py" "$raw" "$grid" >/dev/null
+    uv run --quiet --script "$REPO/test/overlay_grid.py" "$raw" "$grid" >/dev/null
     echo "Captured: $grid"
 done
 

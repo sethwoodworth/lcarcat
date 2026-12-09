@@ -59,7 +59,7 @@ raw1="$SHOT_DIR/initial.png"
 grid1="$SHOT_DIR/initial-grid.png"
 "$H" snapshot "initial"
 echo "Captured: $raw1"
-python3 "$REPO/test/overlay_grid.py" "$raw1" "$grid1" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$raw1" "$grid1" >/dev/null
 echo "Captured: $grid1"
 
 # ── scroll down ~10 lines, screenshot to verify image scrolls with buffer ─
@@ -71,7 +71,7 @@ raw2="$SHOT_DIR/scrolled.png"
 grid2="$SHOT_DIR/scrolled-grid.png"
 "$H" snapshot "scrolled"
 echo "Captured: $raw2"
-python3 "$REPO/test/overlay_grid.py" "$raw2" "$grid2" >/dev/null
+uv run --quiet --script "$REPO/test/overlay_grid.py" "$raw2" "$grid2" >/dev/null
 echo "Captured: $grid2"
 
 echo ""
