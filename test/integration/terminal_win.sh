@@ -150,13 +150,14 @@ check(b1["exit_code"] == 0, f"01-after-ls: expected block 1 exit_code=0, got {b1
 check(b1["line_count"] >= 1, f"01-after-ls: expected block 1 line_count>=1, got {b1['line_count']}")
 check(after_ls["cursor_at_end"], "01-after-ls: expected display window to auto-scroll to the last line")
 
-# cwd hole chip: $HOME collapsed to "~" dynamically, never an absolute /Users path.
+# cwd hole chip: $HOME collapsed to "~" dynamically, never an absolute home path.
+# Compared against the real $HOME, so it holds on macOS (/Users/x) and Linux (/home/x).
 check(b1["cwd"], f"01-after-ls: expected a cwd on block 1, got {b1['cwd']!r}")
 if b1["cwd"]:
-    check(not b1["cwd"].startswith("/Users/"),
-          f"01-after-ls: cwd should collapse $HOME to ~, got {b1['cwd']!r}")
-    check(b1["cwd"].startswith("~") or not b1["cwd"].startswith("/home/"),
-          f"01-after-ls: cwd should collapse $HOME to ~, got {b1['cwd']!r}")
+    home = os.path.realpath(os.environ.get("HOME", "")).rstrip("/")
+    cwd = b1["cwd"]
+    check(not home or not (cwd == home or cwd.startswith(home + "/")),
+          f"01-after-ls: cwd should collapse $HOME to ~, got {cwd!r}")
 
 # Chips arrive over OSC 7447 and are tagged with their kind. "err" must never be
 # among them: precmd's exit code belongs to the previous command, so exit status
