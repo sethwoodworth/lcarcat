@@ -93,7 +93,7 @@ the curve leaves partially-filled cells.
 
 And before trusting any capture at all, read `docs/test-harness.md`,
 "Taking a capture that is worth looking at" — an unpainted frame, a failed
-`screencapture`, and a cold asset cache all produce screenshots that look
+a failed capture, and a cold asset cache all produce screenshots that look
 like rendering bugs.
 
 **Prefer the semantic check (`get_cell_grid.py`) for programmatic assertions.** It reads kitty's terminal model directly and does not depend on screenshot timing. The pixel check (`analyze_gutter_cells.py`) is useful for visual confirmation and diagnosing rendering bugs downstream of the terminal model, but screenshot timing makes it unreliable as a pass/fail gate — a screenshot taken a few milliseconds before nvim finishes painting will silently show the wrong color.
@@ -297,8 +297,8 @@ When changing cell dimensions, font, or `gen_swoops.py` output:
 Pass `--cellw` and `--cellh` explicitly to `analyze_gutter_cells.py` if you've changed the test font size:
 
 ```bash
-python3 test/analyze_gutter_cells.py test/screenshots/nvim_eob_gutter/01-eob-gutter.png \
-  --cellw 20 --cellh 40 --expect-bg periwinkle --verbose
+uv run --quiet --script test/analyze_gutter_cells.py test/screenshots/nvim_eob_gutter/01-eob-gutter.png \
+  --expect-bg periwinkle --verbose
 ```
 
-The defaults (19×38) match `test/kitty_test.conf` at font_size 18 Fantasque Sans Mono. Any other font or size requires explicit values from a CSI 16t probe.
+The cell size comes from the capture's `01-eob-gutter.json`, written by `snapshot`. For a PNG that did not come from the harness, pass `--cellw`/`--cellh` explicitly.

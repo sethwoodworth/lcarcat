@@ -124,7 +124,7 @@ Then `cat /tmp/nvim_msg.txt` from the shell.
 
 ## 4. Timing constants
 
-These are empirical minimums at font_size 18 Fantasque Sans Mono on macOS. Add 50% margin if on a slower machine.
+These are empirical minimums at font_size 18 Fantasque Sans Mono, measured on macOS. `test/run_all.sh` passes on the Linux headless-sway backend with the same values. Add 50% margin on a slower machine.
 
 | Event | Minimum sleep |
 |-------|---------------|
@@ -412,7 +412,7 @@ The cmd text on the stub row must start at `lp + ELBOW_W` (col `lp+5`) to clear 
 Screenshots are the expensive way to answer a geometry question: capture, then
 overlay a grid, then have a subagent read the PNG. For "which column does this
 land in?" the terminal model answers directly, in text, for ~200 tokens — and it
-works when `screencapture` has no Screen Recording permission.
+works with no capture backend at all (no macOS Screen Recording permission, no sway).
 
 Keep kitty up after the scenario, then query it:
 

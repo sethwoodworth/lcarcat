@@ -5,7 +5,7 @@
 # ///
 """Analyze the left edge of the LCARS prompt for pixel-level alignment.
 
-Reads a full screenshot PNG (Retina 2x, so 1 terminal pixel = 2 device pixels),
+Reads a full screenshot PNG (device pixels, so on a 2x display one terminal pixel is two of them),
 crops the leftmost columns, and reports:
   - The first non-black device pixel in each row (to find where image content starts)
   - Whether the STARDATE bg cell starts at device x=0 or x>0
@@ -67,7 +67,7 @@ if terminal_top is None:
     sys.exit(1)
 
 # Scan rows in the terminal area, reporting every row's left-edge profile.
-# Focus on the top ~250 device pixels (covers ~6 rows at 38px/row * 2x = ~76 device px per row).
+# Focus on the top ~300 device pixels, a fixed strip (a few rows at any cell size).
 SCAN_ROWS = min(terminal_top + 300, H)
 
 print(f"\nRow-by-row left-edge scan (y={terminal_top}..{SCAN_ROWS}):")

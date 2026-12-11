@@ -12,13 +12,35 @@ interaction patterns specifically see [`docs/nvim-harness.md`](nvim-harness.md).
 
 ## Capture backend on Linux
 
-The macOS path (`screencapture -l`) is described below. On Linux/Wayland the harness is being ported to a headless `sway` + `grim` backend; the reasoning and alternatives are in [`docs/architecture-decisions.md`](architecture-decisions.md), and the mechanics land here when `lcarcat-axe.2` does.
+On Linux the harness runs the test kitty inside a **private headless sway** and photographs it with **grim**. Nothing appears on your desktop and nothing depends on focus. The reasoning and the alternatives it beat are in [`docs/architecture-decisions.md`](architecture-decisions.md). The macOS path (`screencapture -l`) is described in the rest of this file.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `LCARCAT_CAPTURE_BACKEND` | `sway` on Linux, `macos` on macOS | which capture path to use |
+| `LCARCAT_SWAY_SIZE` | `1600x1000` | virtual output size, in device pixels |
+| `LCARCAT_SWAY_SCALE` | `1` | output scale (integer). Cells measure 12x26 px at 1 and 25x51 at 2 with the test config's 18 pt font |
+| `LCARCAT_SWAY_RENDERER` | `pixman` | `pixman` = software, needs no GPU. `gles2` = use the GPU render node, and kitty then renders on the GPU too |
+
+**Cell size is measured, not assumed.** Every `snapshot LABEL` also writes `LABEL.json` (`test/cellgeom.py`) with the cell size, grid, tab-bar rows and image size. The pixel tools (`overlay_grid.py`, `crop_grid.py`, `analyze_gutter_cells.py`) read it and refuse to run without it. Do not carry a cell size over from another machine; 19x38 was the Mac's.
+
+**GPU and software rendering agree to within one colour level** (lcarcat-axe.7, 2026-12-11). Same kitty, same config, same scene, compared with `test/diff_captures.py`:
+
+| | scale 1 | scale 2 |
+|---|---|---|
+| software vs software, GPU vs GPU | 0 pixels differ | 0 pixels differ |
+| software vs GPU | 1,591 px, max channel delta 1 | 3,509 px, max channel delta 1 |
+
+Each renderer is perfectly repeatable, so a capture can be compared byte for byte against one taken with the same renderer. Across renderers the only differences are one-level rounding in the blend of antialiased text edges, never a shifted edge. An assertion that allows a delta of 1 per channel holds on either. The default (`pixman`) is what references should be made with.
+
+**What a capture can't pin down:** the zsh prompt prints a clock with seconds (`02026-12-11T18:46:11Z`), so the prompt's top line differs between any two captures. Mask that cell range in prompt comparisons, or compare with `--tolerance` over a region that excludes it.
+
+**Inspecting a live session.** The headless output has no window to look at. `LCARCAT_KEEP_ALIVE=1` (or `test/run_all.sh --keep-alive`) leaves it up, and you drive it from a terminal: `kitty @ --to unix:/tmp/lcarcat-test.sock get-text` for the screen as text, `ls` for windows, `send-text` to type. For a picture: `WAYLAND_DISPLAY=$(sed -n 2p /tmp/lcarcat-test.sock.sway) grim out.png`. Stop it with `test/screenshot_harness.sh teardown`.
 
 ---
 
 ## test/screenshot_harness.sh
 
-Drives a detached kitty instance via `kitty @ --to SOCK` remote control. Captures screenshots via macOS `screencapture -l <CGWindowID>`.
+Drives a detached kitty instance via `kitty @ --to SOCK` remote control. Captures screenshots with `grim` on a private headless sway (Linux, the default there) or macOS `screencapture -l <CGWindowID>` (macOS). See "Capture backend on Linux" above for the Linux knobs.
 
 ### Subcommands
 
@@ -40,7 +62,7 @@ Drives a detached kitty instance via `kitty @ --to SOCK` remote control. Capture
 | `LCARCAT_TEST_SOCK` | `unix:/tmp/lcarcat-test.sock` | kitty remote-control socket |
 | `LCARCAT_TEST_PID_FILE` | `<sock_path>.pid` | PID for teardown |
 | `LCARCAT_SHOT_DIR` | `/tmp/lcarcat-screenshots` | Screenshot output directory |
-| `LCARCAT_TEST_DISPLAY` | (unset) | Set to `external` to move window to external display |
+| `LCARCAT_TEST_DISPLAY` | (unset) | macOS backend only: set to `external` to move the window to an external display. Ignored on Linux, where the virtual output is the whole screen |
 | `TEST_CONF` | `test/kitty_test.conf` | kitty config for the test instance |
 | `LCARCAT_SKIP_SCREENSHOTS` | (unset) | Set to `1` to skip every `snapshot` call. Honored by the `test/integration/` scripts that capture (`term_input.sh`, `terminal_win.sh`, `terminal_win_pty_width.sh`, `alternate_screen.sh`) |
 | `LCARCAT_KEEP_ALIVE` | (unset) | Set to `1` to suppress the teardown trap in `nvim_harness_setup`, leaving kitty up for post-run probing |
@@ -48,12 +70,14 @@ Drives a detached kitty instance via `kitty @ --to SOCK` remote control. Capture
 ### How it works
 
 1. `launch` starts kitty with `--detach`, waits up to 5s for the socket to appear, writes the PID.
-2. `snapshot` reads the CGWindowID from `kitty @ ls` (the `platform_window_id` field), then calls `screencapture -l<id> -x <outfile>`. Waits 0.4s for the window to settle before capturing.
+2. `snapshot` waits 0.4s for the window to settle, then captures. **Linux:** `grim` photographs the headless sway output (the whole output is the kitty window, so no window id is needed). **macOS:** it reads the CGWindowID from `kitty @ ls` (the `platform_window_id` field) and calls `screencapture -l<id> -x <outfile>`. Both retry up to three times until the file is non-empty. Afterwards it writes `LABEL.json` with the measured cell size.
 3. `teardown` is idempotent — safe to run when no test kitty is up. Politely closes windows first; force-kills if kitty is still alive after 2s.
 
-### When `snapshot` fails: `could not create image from window`
+### When `snapshot` fails
 
-That message is from macOS `screencapture`, and it has **two** causes worth
+**Linux.** `ERROR: headless sway did not come up` means sway could not start; its log is `<sock>.sway.log` (default `/tmp/lcarcat-test.sock.sway.log`). Usual causes: `sway` or `grim` not installed (`sudo apt install sway grim`), `XDG_RUNTIME_DIR` unset, or a leftover sway from a killed run (`screenshot_harness.sh teardown` stops it). `grim` itself has no permission prompt, so a capture that returns nothing after three tries is a harness bug, not a setting.
+
+**macOS: `could not create image from window`.** That message is from macOS `screencapture`, and it has **two** causes worth
 telling apart before chasing the wrong one.
 
 **Permanent — missing permission.** The terminal hosting the test run lacks
@@ -100,10 +124,10 @@ sets it; keep it there, and set it in any new test config.
 
 The test kitty launches fullscreen (`--start-as=fullscreen`) with `window_padding_width 0` and `placement_strategy top-left`. This means:
 
-- Cell (0,0) is at pixel (0,0) in every screenshot — no macOS title bar, no partial-cell leading gap.
-- `screencapture -l` on Retina returns device pixels. At the standard test font (Fantasque Sans Mono 18pt), each cell is 19×38 device px.
+- Cell (0,0) is at pixel (0,0) in every screenshot — no OS title bar, no partial-cell leading gap. The test kitty shows a one-row tab bar, so the shell's first row is image row 1 (`tab_bar_rows` in `LABEL.json`).
+- Screenshots are device pixels on both backends. At the standard test font (Fantasque Sans Mono 18 pt) a cell is **12×26 px at sway scale 1, 25×51 at scale 2, and 19×38 on the Mac's Retina display**. Nothing may assume one of these: read `LABEL.json`.
 - Any remainder pixels from display-size ÷ cell-size land at the right and bottom edges, not the top-left.
-- Pass screenshots directly to `overlay_grid.py` with `--term-left 0 --term-top 0` (the defaults).
+- Pass screenshots directly to `overlay_grid.py` and `crop_grid.py`; they read the cell size and origin from `LABEL.json`.
 
 **All four bullets above assume a single kitty pane.** They hold for `launch` and every `test/captures/` script. They do **not** hold once you use `launch-nvim-vsplit`, `launch-cmd-buffer`, or `kitty @ launch --location=vsplit|hsplit`: each kitty pane gets its own grid origin, and roughly half the remainder pixels move *between* the panes rather than to the edges, leaving every pane but the top-left one offset by a fraction of a cell. `overlay_grid.py` and `crop_grid.py` will mislabel those panes without erroring. Use `get_cell_grid.py --window N` instead. Measured in `lcarcat-qbg`; the full rule is in [`docs/test-tools.md`](test-tools.md#the-one-lattice-assumption--kitty-splits-break-it).
 
@@ -131,7 +155,7 @@ bash test/screenshot_harness.sh snapshot my-shot
 the pattern never arrives, so a broken run fails loudly instead of capturing
 something wrong.
 
-**`screencapture` failing at random.** "could not create image from window"
+**macOS `screencapture` failing at random.** "could not create image from window"
 happens intermittently — sometimes a stale window id, sometimes the Screen
 Recording permission, sometimes nothing identifiable. It also exits 0 on some of
 those failures, so the file's existence is the only trustworthy check.
@@ -146,7 +170,7 @@ for the second frame. If you have just cleared `~/.cache/lcarcat/`, expect this.
 
 ## test/kitty_test.conf
 
-Minimal kitty config for test runs. Loads the LCARS theme and uses Fantasque Sans Mono at font_size 18, which produces 19×38px cells (device pixels). Kept minimal to reduce variables.
+Minimal kitty config for test runs. Loads the LCARS theme and uses Fantasque Sans Mono at font_size 18, which produces 12×26 px cells at sway scale 1, 25×51 at scale 2, and 19×38 on the Mac's Retina display (device pixels). Kept minimal to reduce variables.
 
 The `rich_demo.sh` scenario uses `test/kitty_demo.conf` instead — 1600×900 with tab bar enabled.
 
@@ -193,7 +217,7 @@ for osw in d:
 ' | tail -1)"
 ```
 
-**Screenshot capture is unreliable from a background job, independent of
+**On macOS, screenshot capture is unreliable from a background job, independent of
 Screen Recording permission.** `screencapture -l<id>` fails with "could not
 create image from window" for the unfocused window above, even after Screen
 Recording permission is granted to the terminal app — most likely because

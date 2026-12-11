@@ -21,8 +21,8 @@
 
 ## Linux screenshot backend: headless sway + grim
 
-**Status:** Under Review (2026-12-09) — decided, not yet measured; the spike confirms or reverses it
-**Bead:** lcarcat-axe.1 (epic lcarcat-axe)
+**Status:** Accepted (2026-12-11) — measured; software rendering matches the GPU to within one colour level
+**Bead:** lcarcat-axe.1, lcarcat-axe.7 (epic lcarcat-axe)
 
 ### Context
 
@@ -40,9 +40,10 @@ Rejected for now, kept as fallbacks: `spectacle -b -a` on the live desktop (no i
 
 - Geometry is pinned: same output size, integer scale, no focus dependence, and the user's desktop is never touched.
 - It is not the user's real display. Bugs that appear only at 1.5x fractional scale will not show in these captures.
-- Rendering may be software (Mesa llvmpipe). Cell layout and image placement come from kitty's own logic and should match, but glyph antialiasing may differ by a few edge pixels, which matters to 1-pixel assertions, and software rendering is slower, so fixed sleeps may need to grow. Unverified.
-- Open for the spike: output size and scale (scale 2 is nearer the Mac references, but cells will not be 19x38 at the same `font_size`), window placement, kitty under software GL, and whether to regenerate references for the new geometry.
-- If kitty will not run under headless sway, or antialiasing differences exceed about one pixel, fall back to the alternatives above and supersede this entry.
+- Rendering is software by default (Mesa llvmpipe, `WLR_RENDERER=pixman`). **Measured 2026-12-11 (lcarcat-axe.7):** the same scene captured with kitty on the Intel GPU (`iris`, via `WLR_RENDERER=gles2`) and on software (`swrast`) differs by at most 1/255 in one channel: 1,591 pixels at scale 1 and 3,509 at scale 2, all inside antialiased text cells, none at a shifted edge. Each renderer is exactly repeatable (0 differing pixels between two runs). So 1-pixel assertions made on software captures hold on the GPU, provided comparisons allow a channel delta of 1. The prompt's clock chip changes every second and must be masked.
+- The harness does not move windows: the virtual output is the whole screen, so the macOS external-display move has no equivalent and is gated to the macOS backend.
+- Output scale 1 or 2 is a choice per test (`LCARCAT_SWAY_SCALE`). Cells are 12x26 px at scale 1 and 25x51 at scale 2 with the test font config, not the Mac's 19x38, so references are regenerated for this geometry rather than matched to the Mac's (lcarcat-axe.4). The cell size is measured per capture (`LABEL.json`).
+- Not compared: `spectacle` on the live desktop and a nested `kwin_wayland`. The sway result made them unnecessary; they remain the fallbacks if this entry is ever superseded. Bugs that appear only at the panel's fractional 1.5x scale are outside what this backend can show.
 
 ---
 

@@ -36,6 +36,9 @@ fi
 # divided by nothing: size is the PNG size, scale only changes the cell size.
 SWAY_SIZE="${LCARCAT_SWAY_SIZE:-1600x1000}"
 SWAY_SCALE="${LCARCAT_SWAY_SCALE:-1}"
+# pixman = software compositing (default; no GPU needed). gles2 = use the GPU render
+# node, which also lets kitty render on the GPU (see lcarcat-axe.7).
+SWAY_RENDERER="${LCARCAT_SWAY_RENDERER:-pixman}"
 SWAY_STATE="${SOCK_PATH}.sway"   # lines: sway pid, wayland display name
 
 _kitty_at() { kitty @ --to "$SOCK" "$@"; }
@@ -53,7 +56,7 @@ _sway_start() {
     printf 'output HEADLESS-1 mode %s scale %s\ndefault_border none\n' \
         "$SWAY_SIZE" "$SWAY_SCALE" > "$conf"
     # -V makes sway log the display name it picked; no guessing among wayland-N.
-    WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman \
+    WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER="$SWAY_RENDERER" \
         sway -V -c "$conf" > "$log" 2>&1 &
     pid=$!
     for i in $(seq 1 40); do

@@ -42,8 +42,8 @@ in `docs/nvim-terminal-frame.md` for the exact numbers.
 
 Three coordinate systems appear in the tools. Keep them straight:
 
-- **Device pixels** — raw pixels in the PNG. `screencapture -l` on Retina = 2× logical pixels.
-- **Terminal cells** — a logical grid of rows × cols. Cell `(row, col)` covers device pixels `(col * cellw * scale, row * cellh * scale)` to `((col+1) * cellw * scale - 1, (row+1) * cellh * scale - 1)`.
+- **Device pixels** — raw pixels in the PNG, on both backends. (On a Retina Mac that is 2× logical pixels; on the sway backend it is whatever `LCARCAT_SWAY_SCALE` makes it.)
+- **Terminal cells** — a grid of rows × cols. Cell `(row, col)` covers device pixels `(col * cellw, row * cellh)` to `((col+1) * cellw - 1, (row+1) * cellh - 1)`, where `cellw`/`cellh` are the measured device-pixel size from `LABEL.json`. There is no separate scale factor.
 - **Semantic colors** — the SGR `\e[48;2;r;g;b;m` values nvim wrote, independent of pixels.
 
 The pixel tool (`analyze_gutter_cells.py`) works in device pixels, anchored to the terminal content top. The semantic tool (`get_cell_grid.py`) works in cell rows, anchored to row 0 of the terminal buffer. Both skip the same number of rows at the bottom by default (1 for the nvim statusline).
@@ -54,7 +54,7 @@ The pixel tool (`analyze_gutter_cells.py`) works in device pixels, anchored to t
 
 > **One kitty pane, filling the window.** Then cell (0,0) is at pixel (0,0), the cell size is uniform, and any remainder pixels land at the right and bottom edges.
 
-It is false the moment the capture contains **more than one kitty window (pane)**. Measured against a live kitty on 2026-09-11 (`lcarcat-qbg`) — same vertical split, three OS window widths, 19×38px cells:
+It is false the moment the capture contains **more than one kitty window (pane)**. Measured against a live kitty on 2026-09-11 (`lcarcat-qbg`) — same vertical split, three OS window widths, on the Mac (19×38px cells):
 
 ```
 1700px wide   gap 10px (0.53 cell)   pane-2 lattice offset  9px   MISALIGNED
@@ -83,9 +83,9 @@ Samples the **center pixel** of each cell in a named column. This avoids false p
 
 ```
 analyze_gutter_cells.py <png>
-    [--cellw 19]         device px per cell, width  (default: 19)
-    [--cellh 38]         device px per cell, height (default: 38)
-    [--scale 2]          Retina scale factor (default: 2)
+    [--cellw PX]         device px per cell, width  (default: measured, from <png>.json)
+    [--cellh PX]         device px per cell, height (default: measured, from <png>.json)
+    [--term-left PX] [--term-top PX]   origin of cell (0,0) (default: from <png>.json)
     [--gutter-col 0]     which terminal column to check (default: 0)
     [--skip-rows 0]      skip N cell rows from the top (e.g. nvim winbar)
     [--skip-bottom 1]    skip N rows from the bottom (default: nvim statusline)
@@ -100,8 +100,8 @@ Exit 0 = pass, 1 = assertion failed.
 **Cell center formula:**
 
 ```
-cx = col * cellw * scale + (cellw * scale) // 2
-cy = terminal_top + row * cellh * scale + (cellh * scale) // 2
+cx = col * cellw + cellw // 2
+cy = terminal_top + row * cellh + cellh // 2
 ```
 
 `terminal_top` is detected by scanning for the first near-black pixel at `x=0` (terminal chrome is above; content starts at first black row).
@@ -166,6 +166,18 @@ terminal can report `362 cols`. This does not mean column indexing is skewed:
 
 ---
 
+### test/diff_captures.py
+
+**What it answers:** "Are these two captures the same, and if not, which cells differ and by how much?"
+
+```
+diff_captures.py A.png B.png [--tolerance N]
+```
+
+Prints how many pixels differ, the largest per-channel delta, and the differing cells grouped by row (cell size from `A.json`). Exit 0 if every pixel is within `--tolerance` (default 0), 1 if not, 2 on a size mismatch. Use it to check that a capture is repeatable (two runs, tolerance 0 on the same renderer) or that a change moved only what it should. Mask the prompt's clock cell range in any prompt comparison, since the timestamp has seconds. How it showed GPU and software rendering agree to one colour level: [`docs/test-harness.md`](test-harness.md#capture-backend-on-linux).
+
+---
+
 ### test/overlay_grid.py
 
 **What it answers:** "Which cell column and row does this rendered element occupy?"
@@ -174,26 +186,26 @@ Annotates a screenshot PNG with semi-transparent cyan grid lines at every cell b
 
 ```
 overlay_grid.py <input.png> <output.png>
-    [--cellw 19]              device px per cell width  (default: 19)
-    [--cellh 38]              device px per cell height (default: 38)
-    [--term-left 0]           x of col 0 left edge (default: 0)
-    [--term-top 0]            y of row 0 top edge (default: 0)
+    [--cellw PX]              device px per cell width  (default: measured, from <input>.json)
+    [--cellh PX]              device px per cell height (default: measured, from <input>.json)
+    [--term-left PX]          x of col 0 left edge (default: from <input>.json, 0)
+    [--term-top PX]           y of row 0 top edge (default: from <input>.json, 0)
     [--label-every-n-cols 5]  label every Nth column  (default: 5)
     [--label-every-n-rows 3]  label every Nth row     (default: 3)
 ```
 
-**Calibrated values for `test/kitty_test.conf`** (fullscreen, `placement_strategy top-left`, `window_padding_width 0`):
+**Cell size and origin come from the capture, not from this file.** `snapshot` writes `LABEL.json` beside every PNG (`test/cellgeom.py`); the tools read it and refuse to run without it, so for a harness capture you pass only the PNGs:
 
 ```bash
-python3 test/overlay_grid.py input.png output.png \
-  --term-left 0 --term-top 0 --cellw 19 --cellh 38
+uv run --quiet --script test/overlay_grid.py input.png output.png
+python3 test/cellgeom.py show input.png      # what it will use
 ```
 
-All defaults are set to these values. With fullscreen launch and `placement_strategy top-left`, cell (0,0) is always at pixel (0,0) — no partial-cell leading gap. The screenshot harness (`screenshot_harness.sh launch`) uses `--start-as=fullscreen` to ensure this.
+With fullscreen launch (`--start-as=fullscreen`), `placement_strategy top-left` and `window_padding_width 0`, cell (0,0) is at pixel (0,0) — no partial-cell leading gap. The PIL tools carry inline `uv` script headers, so `uv run --script` supplies Pillow.
 
 **That holds for a single kitty pane only.** If the capture contains a kitty split, only the top-left pane starts at (0,0) — every other pane has its own origin, offset by a sub-cell amount, and this tool will label them wrongly without erroring. See [The one-lattice assumption](#the-one-lattice-assumption--kitty-splits-break-it) above; use `get_cell_grid.py --window N` for multi-pane questions.
 
-**Cell dimensions are font-specific.** The defaults (19×38 device px) are calibrated for Fantasque Sans Mono at `font_size 18`. If the font family or size changes, recalibrate via CSI 16t (`ESC[16t` → reply `ESC[6;<height>;<width>t`) or use the `--socket` flag (tracked in `lcarcat-1la`). Pass `--cellw`/`--cellh` explicitly when running outside the test harness or after a font change.
+**Cell dimensions depend on font, size, platform and output scale** (12×26, 25×51 and 19×38 have all been measured for the same font config), which is why there is no default. A PNG that did not come from `snapshot` has no `LABEL.json`: pass `--cellw`/`--cellh` explicitly, with values from a CSI 16t probe (`ESC[16t` → reply `ESC[6;<height>;<width>t`) or `kitten icat --print-window-size`.
 
 **When to use:**
 - When debugging geometry issues: which cell does the LCARS elbow image start at? Does the periwinkle bar span the expected columns?

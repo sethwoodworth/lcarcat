@@ -80,7 +80,7 @@ def find_terminal_top(img, scan_x):
 
     scan_x should be the center of the gutter column — inside the actual terminal
     content area, past the transparent rounded-corner border at the left edge of
-    the kitty window (which makes x=0 unreliable on macOS).
+    the kitty window (which makes x=0 unreliable on macOS; the sway backend has no such border).
     """
     _, H = img.size
     for y in range(H):

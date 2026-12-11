@@ -190,6 +190,6 @@ The image is still cached in kitty under its id, but a wrong-dim PNG will stretc
 
 ## Ancillary notes
 
-- macOS `screencapture -l <window_id>` captures at 2x on Retina — 1 logical point = 2 device pixels in output PNGs.
+- Screenshots are device pixels on both backends. macOS `screencapture -l <window_id>` on Retina gives 2 device pixels per logical point; the Linux sway backend gives whatever `LCARCAT_SWAY_SCALE` sets. Read the cell size from the capture's `LABEL.json`, never from a constant.
 - Older comments describing cell dimensions as "logical px" were wrong; kitty reports device px directly via CSI 16t on HiDPI displays.
 - kitty renders aspect-fit images with a GPU linear sampler. The sampler doesn't introduce edge gaps — only the geometry (dim mismatch) does.
