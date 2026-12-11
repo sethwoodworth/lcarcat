@@ -216,13 +216,46 @@ do
 end
 
 -- ── test 17: trailing \r held across a chunk boundary, then an OSC start ──
+-- A \r not followed by \n is a cursor return: the partial line is overwritten
+-- and dropped. That is what "foo\r" + OSC does in ONE chunk, so it must be what
+-- happens when the \r ends a chunk (this test used to expect line("foo"), i.e.
+-- the answer depended on where the pty read split the bytes).
 
 do
   local c1, i1 = parse(fresh(), "foo\r")
   deep_eq("17a items", i1, {})
 
   local _, i2 = parse(c1, ESC .. "]133;C" .. BEL)
-  deep_eq("17b items", i2, { line("foo"), ev("command_exec") })
+  deep_eq("17b items", i2, { ev("command_exec") })
+
+  local _, whole = parse(fresh(), "foo\r" .. ESC .. "]133;C" .. BEL)
+  deep_eq("17c same bytes in one chunk", whole, { ev("command_exec") })
+end
+
+-- ── test 17d: the parse must not depend on where the chunks split ─────────
+-- Every split point of each sample must give the items of the unsplit parse.
+-- The first sample is zsh's PROMPT_SP, as captured between OSC 133;C and 133;D.
+
+do
+  local samples = {
+    ["PROMPT_SP"] = "hi\r\n" .. ESC .. "[1m" .. ESC .. "[7m%" .. ESC .. "[27m" .. ESC .. "[1m"
+                    .. ESC .. "[0m" .. string.rep(" ", 20) .. "\r \r"
+                    .. ESC .. "]133;D;0" .. ST,
+    ["cr then osc"]  = "foo\r" .. ESC .. "]133;C" .. BEL,
+    ["crcr"]         = "a\r\nb\r\r\nc\r" .. ESC .. "]133;D;0" .. BEL,
+    ["cr lf split"]  = "one\r\ntwo\r\nthree\r\n",
+  }
+  for name, bytes in pairs(samples) do
+    local _, whole = parse(fresh(), bytes)
+    for cut = 1, #bytes - 1 do
+      local c1, a = parse(fresh(), bytes:sub(1, cut))
+      local _, b  = parse(c1, bytes:sub(cut + 1))
+      local joined = {}
+      for _, it in ipairs(a) do joined[#joined + 1] = it end
+      for _, it in ipairs(b) do joined[#joined + 1] = it end
+      deep_eq(string.format("17d %s split at %d", name, cut), joined, whole)
+    end
+  end
 end
 
 -- ── test 18: OSC 7447 chip payload ───────────────────────────────────────

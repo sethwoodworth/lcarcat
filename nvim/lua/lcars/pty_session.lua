@@ -186,8 +186,13 @@ end
 -- ── parse_chunk ───────────────────────────────────────────────────────────
 
 local function flush_line(state, items)
-  if state.buf ~= "" and not state.skip_lines then
-    items[#items + 1] = { kind = "line", text = strip_trailing_cr(state.buf) }
+  -- Judge emptiness after dropping a held \r: a lone "\r" carried across a
+  -- chunk boundary and then closed by "\n" is an empty line, and empty lines are
+  -- never emitted (the \r\n branch below skips them), whichever side of a
+  -- chunk boundary the \r fell on.
+  local text = strip_trailing_cr(state.buf)
+  if text ~= "" and not state.skip_lines then
+    items[#items + 1] = { kind = "line", text = text }
   end
   state.buf = ""
 end
@@ -315,6 +320,14 @@ local function scan_text(state, bytes, items, carry)
 
     else
       -- ── Text mode ──────────────────────────────────────────────────────
+      -- A \r held at the end of the previous chunk (the \r branch below) is a
+      -- \r\n only if this byte is \n. Anything else means the cursor returned
+      -- to column 0 and the partial line is overwritten, which is exactly what
+      -- the \r branch does mid-chunk, so drop it here too. Otherwise the same
+      -- bytes parse differently depending on where a pty read happened to split
+      -- them: zsh's PROMPT_SP ("%", spaces, "\r \r") leaked a " " line into every
+      -- block whose read ended on the final \r (lcarcat-axe.4, alternate_screen).
+      if b ~= "\n" and state.buf:sub(-1) == "\r" then state.buf = "" end
       if b == "\x1b" then
         state.escape_pending = true
         i = i + 1
