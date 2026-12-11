@@ -1010,7 +1010,7 @@ laststatus=2  winbar on    text rows = 20   &lt;- winbar costs exactly 1/pane</p
     </ol>
   </div>
   <p style="margin-top:26px">On the nod, next is the real thing: a static
-  <code>block_demo</code>-style nvim demo of the chosen grammar with the actual PNG assets, so
+  static nvim demo of the chosen grammar with the actual PNG assets, so
   you judge pixels and not diagrams, before phase 4 shapes <code>topology.lua</code> around
   it.</p>
 </section>

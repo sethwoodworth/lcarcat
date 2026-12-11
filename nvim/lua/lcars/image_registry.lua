@@ -1,5 +1,5 @@
 -- Centralized image handle cache for all lcars image.nvim placements.
--- Supersedes the inline state.imgs tables in terminal_frame and block_demo.
+-- Supersedes the inline state.imgs tables in terminal_frame.
 --
 -- spike-1 (lcarcat-zi1) ruled out custom APC/kitty-ID transmit; image.nvim
 -- from_file() is the correct transport. This module centralizes deduplication,

@@ -6,8 +6,8 @@
 
 **Bead:** lcarcat-dk5  
 **Date:** 2026-08-20  
-**Spike file:** nvim/lua/lcars/spike_baleia.lua  
-**Harness:** test/captures/spike_baleia.sh
+The spike code and its harness were removed after the findings landed; they are
+in git history (`nvim/lua/lcars/spike_baleia.lua`, `test/captures/spike_baleia.sh`).
 
 ---
 

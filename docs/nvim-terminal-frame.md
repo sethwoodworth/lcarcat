@@ -7,8 +7,7 @@
 
 The terminal frame system wraps real shell output in LCARS chrome inside nvim.
 Each command's output gets a header (elbow PNG + periwinkle bar + chip pills),
-a stem column alongside output lines, and a footer hcap — the same visual
-language as block_demo tabs A/D/E, but live.
+a stem column alongside output lines, and a footer hcap.
 
 ---
 
@@ -223,7 +222,7 @@ git-state chips + venv + py + aws) overruns a default 60-column bar once the
 cwd label chip has taken its share. `frame_renderer.fit_chips` sheds whole
 groups, lowest value first — `aws, awsdep, py, gitstate, venv, git` —
 mirroring the swoop bar's own drop order in `prompt_lcars.zsh`. Kinds not in
-that list shed after them; untagged chips (`block_demo`'s fixed lists) shed
+that list shed after them; untagged chips shed
 last. The cwd is charged against the budget by `chips_avail()` rather than
 competing for it, so it never drops.
 
@@ -250,7 +249,7 @@ That gutter is **not** the sign column — `terminal_win.lua` sets
 `signcolumn = "no"`. It comes from the global `statuscolumn` in
 `nvim/colors/lcars.lua` (`"%#LineNr#%=%l%#LineNr# "`), which is set once and
 never varies, so the code hardcodes `GUTTER_W = 1` rather than reading
-`textoff`. See the comment at `block_demo.lua:681`.
+`textoff`.
 
 Consequences worth memorizing:
 
@@ -421,10 +420,6 @@ look like a new bug.
 | `terminal_win.lua` | Layout: display split (top) + input split (bottom). Wires pty_session callbacks to frame_buffer and alternate_screen. `:LcarsTerm` and `:LcarsTermExitAlternateScreen` commands. |
 | `alternate_screen.lua` | Full-tab float running `nvim_open_term` for the span of one full-screen program. Suspends absolute-placed chrome while it is up. |
 
-Reuse from `block_demo.lua`: `chips_block()` pattern, `capcols()` math, chip/bar
-highlight logic. Do not delete `block_demo.lua` — it is the visual reference and
-is removed only from `deploy.sh`.
-
 ---
 
 ## Wiring notes for terminal_win.lua (lcarcat-2z9)
@@ -513,5 +508,3 @@ These are child beads under `lcarcat-qm0`. Do not add them to the minimal demo.
 - `docs/terminal-block-terminology.md` — canonical names (block, frame, stem,
   header, footer, gap, live block, history block)
 - `docs/kitty-graphics.md` — Unicode placeholder protocol details
-- `block_demo.lua` — visual reference; `make_A`, `make_D`, `make_E` are the
-  target geometries for done, live, and folded states respectively

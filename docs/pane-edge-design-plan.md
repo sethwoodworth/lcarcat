@@ -34,9 +34,8 @@ The body below is left as written.
   weight from the grammar": the gap between kitty panes is a variable sub-cell
   pixel sliver, so the separator can only be a plain line or plain black, set
   in pixels (`window_border_width`).
-- **Line references** re-checked 2026-12-02: the `chrome.lua`,
-  `terminal_frame.lua:65`, `block_demo.lua:109` and `spike_placeholder.lua:48`
-  ones still match. `_LCARS_SPLIT_SWOOP` has moved from `prompt_lcars.zsh:68`
+- **Line references** re-checked 2026-12-02: the `chrome.lua`
+  and `terminal_frame.lua:65` ones still match. `_LCARS_SPLIT_SWOOP` has moved from `prompt_lcars.zsh:68`
   to `:87`.
 - The sequence, the two traps' dependency order and the "what is broken today"
   list are otherwise unchanged; none of the `05h.1`–`05h.5` phases has started.
@@ -131,8 +130,7 @@ deciding it, and 05h.5 explicitly wants a mockup reviewed before anything lands.
 
 Deliverable is something I can look at: candidate edge grammars rendered across
 split topologies, with the right-edge terminator worked out explicitly (that is
-the piece that defeated the kitty implementation). block_demo.lua is the
-precedent for a static visual-reference demo.
+the piece that defeated the kitty implementation).
 
 Ask me about scope before building — nvim-only vs nvim+kitty together, and which
 topologies to cover. I have opinions and got interrupted before answering last
@@ -153,10 +151,7 @@ registry.place() hardcodes window/buffer binding plus render_offset_top = -1,
 and chrome needs windowless absolute-screen placement — so two placement
 addresses and a declarative reconcile(layer, placements), per the bead.
 
-Direct image.from_file callers to migrate: chrome.lua:349, terminal_frame.lua:65,
-block_demo.lua:109. spike_placeholder.lua:48 also calls it — see lcarcat-qm0.2,
-which asks whether those spike files should survive at all; don't migrate it
-without settling that.
+Direct image.from_file callers to migrate: chrome.lua:349 and terminal_frame.lua:65.
 
 Verify with test/integration/terminal_win.sh and test/integration/alternate_screen.sh
 (both exercise registry placements), plus a before/after screenshot of a split to

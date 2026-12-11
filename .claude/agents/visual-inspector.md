@@ -1,6 +1,6 @@
 ---
 name: visual-inspector
-description: Inspects screenshot PNGs (block_demo, chrome, terminal_frame captures) and returns a terse text finding. Use whenever the main loop would otherwise Read a PNG directly — a single PNG can cost 3-10k tokens in the parent context; delegating it costs ~200 tokens for the finding.
+description: Inspects screenshot PNGs (chrome, terminal_frame, prompt captures) and returns a terse text finding. Use whenever the main loop would otherwise Read a PNG directly — a single PNG can cost 3-10k tokens in the parent context; delegating it costs ~200 tokens for the finding.
 tools: Read, Bash, Grep, Glob
 model: sonnet
 ---
@@ -45,7 +45,7 @@ left one."*
 
 nvim's own splits inside a single kitty pane are **not** affected — nvim owns
 that pane's grid and every nvim window shares it. That is the usual case for
-chrome, block-frame and split captures.
+chrome, terminal-frame and split captures.
 
 **Verify the cell size once per image before answering an alignment question.**
 Take any element whose width in cells you know from the parent's prompt (a chip
@@ -78,7 +78,7 @@ uv run --quiet --script test/crop_grid.py <input.png> /tmp/crop.png \
 3. **Prefer labeled crops over raw pixel math for column numbers.** Eyeballing pixel x ÷ cellw introduces ±1-cell errors. For any alignment question (is this element in col N? does X align with Y?) use `crop_grid.py` to produce a labeled zoomed crop and read the column numbers off the labels — *after* confirming cell size per the section above, since a wrong cellw silently mislabels every column in the crop.
    Raw pixel measurement is still the right tool for one job: deriving/confirming the cell size itself, and answering "is there exactly one N-cell gap here?" where you can measure a run's pixel width and divide.
    Then Read the output `/tmp/crop.png` to see exact cell boundaries with labels. Use a window that covers both elements you're comparing (e.g., the stem col and the elbow's left col).
-4. **The `-grid.png` variants** (e.g. `tab-3-B-grid.png`) have a full-frame grid overlaid with col/row labels, but labels appear every 5 cols and may not land on the exact column you need. For ±1-cell alignment questions, `crop_grid.py` with `--zoom 6` on the specific area is more reliable.
+4. **The `-grid.png` variants** (e.g. `01-opened-grid.png`) have a full-frame grid overlaid with col/row labels, but labels appear every 5 cols and may not land on the exact column you need. For ±1-cell alignment questions, `crop_grid.py` with `--zoom 6` on the specific area is more reliable.
 5. **When comparing before/after images**, structure the reply as: "Before: <one line>. After: <one line>. Change: <one line>."
 6. **Report unresolved uncertainty briefly.** "Cannot tell — cropped and still ambiguous at cols 174-176" is fine; do not speculate.
    State the cell size you used and how you confirmed it whenever your answer turns on exact columns, so the parent can catch a scale error rather than acting on a wrong column number.
@@ -90,24 +90,12 @@ uv run --quiet --script test/crop_grid.py <input.png> /tmp/crop.png \
 - "Is the stem aligned with the elbow's stem col on rows h0..h0+2?" → yes/no plus the observed col
 - "Any black notches on the right cap?" → yes/no plus which rows/cols
 - "Does the fillet arc show on row h0+2 cols lp+1..lp+4?" → yes/no plus what color those cells show
-- "Compare tab-1-A-cap-before.png vs tab-1-A-cap-after.png" → 3-line diff
+- "Compare cap-before.png vs cap-after.png" → 3-line diff
 - "Which cells in this dump have bg=periwinkle in the column range 5..8?" → for grid dumps, delegate to grid-inspector; PNG only means you read pixels
 
 ## Output format
 
 Default to plaintext, no headers, no bullets unless listing distinct findings. If the parent gave a checklist, answer each item in order on its own line.
-
-## DEBUG_BG mode
-
-When a screenshot was taken with `LCARCAT_DEBUG_BG=1` (or `:LcarsBlockDemoDebugBg` toggled), three color zones replace the normal palette:
-
-| Color | Zone |
-|-------|------|
-| Deep purple `#330033` | `LcarsBlockBar` / `LcarsBlockStem` — bar/stem territory |
-| Deep teal `#003333` | `LcarsBlockBg` / `LcarsBlockCmd` / `LcarsBlockLive` / `LcarsBlockInput` — frame interior |
-| Black | Terminal background — no highlight |
-
-In debug mode, the inspection question shifts: rather than "is the image present?", ask "does the purple/teal boundary match the expected highlight geometry?" Bleed is visible as the wrong color appearing in the wrong region (e.g., purple in a cap cell means bar extmark overruns into the cap).
 
 ## LCARS frame shape reference — know before you judge
 
@@ -123,7 +111,7 @@ If the bottom-left of a footer bar shows a half-circle/semicircle shape rather t
 
 ## LCARS common failure modes — always check these with crop_grid.py
 
-When reviewing any frame_renderer or block_demo screenshot, unconditionally run these crops before answering, even if the parent didn't ask for them:
+When reviewing any frame_renderer screenshot, unconditionally run these crops before answering, even if the parent didn't ask for them:
 
 1. **Elbow zone shape** — is the bottom-left corner an elbow (convex outer corner + concave fillet) or a cap (semicircle)?
    Crop cols `lp` to `lp+ELBOW_W+1` (typically cols 6–12), all footer bar rows.
@@ -147,6 +135,6 @@ Use `crop_grid.py` with `--zoom 6` for all of the above. Full-resolution screens
 
 - Do NOT restate the parent's question. They know what they asked.
 - Do NOT recap the LCARS design constants. The parent knows them.
-- Do NOT describe unrelated tabs when asked about one specific tab.
+- Do NOT describe unrelated blocks when asked about one specific block.
 - Do NOT run screenshot captures or deploys — that's the parent's job. You look, you report.
 - Do NOT report "solid color bar" without first running the elbow zone and cap zone crops above. Full-resolution scans miss narrow artifacts.

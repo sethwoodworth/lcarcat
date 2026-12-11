@@ -142,7 +142,7 @@ do
   deep_eq("4f branch is last to go", labels(fr.fit_chips(full, 8)), { "main" })
 end
 
--- Untagged chips (block_demo's fixed lists) still fit and still shed.
+-- Untagged chips still fit and still shed.
 do
   local demo = { { "main", "LcarsBlockChipGo" }, { "~/code", "LcarsBlockChipSk" } }
   deep_eq("5a untagged fit", labels(fr.fit_chips(demo, 100)), { "main", "~/code" })

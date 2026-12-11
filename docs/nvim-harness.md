@@ -55,7 +55,7 @@ All commands go through `kitty @ send-text --match "id:$WIN"`.
 ```bash
 kitty @ --to "$SOCK" send-text --match "id:$WIN" "\x1b"
 sleep 0.1
-kitty @ --to "$SOCK" send-text --match "id:$WIN" ":lua require('lcars.block_demo').render_all()\r"
+kitty @ --to "$SOCK" send-text --match "id:$WIN" ":LcarsTerm\r"
 ```
 
 The `\x1b` is not visible — it just brings nvim back to normal mode. Skipping it means the `:lua` text gets typed into whatever mode nvim happens to be in (insert, command-line, etc.), producing garbage.
@@ -77,7 +77,7 @@ After running `deploy.sh`, nvim's `require()` cache still holds the old version.
 
 ```bash
 kitty @ --to "$SOCK" send-text --match "id:$WIN" \
-  ":lua package.loaded['lcars.block_demo'] = nil; require('lcars.block_demo').render_all()\r"
+  ":lua package.loaded['lcars.chrome'] = nil; require('lcars.chrome')\r"
 ```
 
 ---
@@ -208,7 +208,7 @@ img:render()
 
 ```lua
 vim.api.nvim_create_autocmd("TabEnter", {
-  group = vim.api.nvim_create_augroup("LcarsBlockDemoRefresh", { clear = true }),
+  group = vim.api.nvim_create_augroup("LcarsImageRefresh", { clear = true }),
   callback = function()
     local bufname = vim.api.nvim_buf_get_name(
       vim.api.nvim_win_get_buf(vim.api.nvim_get_current_win())
@@ -383,13 +383,13 @@ Adjacent chips share (comb) a single gap column, so N chips draw N+1 gaps total.
 
 **Rules for correct extmark implementation:**
 
-1. **Gaps must be explicit `virt_text`** with `LcarsBlockBg` (black bg), not a bare column skip.
-   A column skip leaves the `LcarsBlockBar` highlight visible, turning the gap periwinkle instead of black.
+1. **Gaps must be explicit `virt_text`** with a black-background highlight, not a bare column skip.
+   A column skip leaves the bar highlight visible, turning the gap periwinkle instead of black.
 2. Place on **both** `r_top` (blank spaces with chip bg color) and `r_text` (label with chip bg color)
    to fill the full 2-row bar height.
 3. Use `virt_text_pos = "overlay"` so the chip's highlight group wins over the bar extmark beneath it.
 
-Reference implementation: `nvim/lua/lcars/block_demo.lua chips_block()` and `zsh/prompt_lcars.zsh _lcars_chips()`.
+Reference implementation: `nvim/lua/lcars/frame_renderer.lua chip_run()` and `zsh/prompt_lcars.zsh _lcars_chips()`.
 
 ---
 
@@ -399,11 +399,11 @@ The elbow image (ELBOW_W=5, ELBOW_H=3) occupies cols `lp` to `lp+4` across all 3
 
 On the stub row, behind the elbow image:
 
-- **Col `lp` only:** paint `LcarsBlockStem` (periwinkle) — matches the image's 1-cell-wide stem (STEM_COLS=1).
-- **Cols `lp+1` to `lp+4`:** leave as `LcarsBlockBg` (black) — the elbow image paints the concave inner fillet arc here; black behind the transparent fillet pixels is correct and lets the fillet show clearly.
-- **Do not** extend `LcarsBlockBar` onto the stub row — bars only cover the 2 bar rows.
+- **Col `lp` only:** paint `LcarsTermBar` (periwinkle) — matches the image's 1-cell-wide stem (STEM_COLS=1).
+- **Cols `lp+1` to `lp+4`:** leave as `Normal` (black) — the elbow image paints the concave inner fillet arc here; black behind the transparent fillet pixels is correct and lets the fillet show clearly.
+- **Do not** extend `LcarsTermBar` onto the stub row — bars only cover the 2 bar rows.
 
-The cmd text on the stub row (`mark_at`) must start at `lp + ELBOW_W` (col `lp+5`) to clear the entire fillet region. Starting it earlier covers fillet cols with the `LcarsBlockBg` virt_text background, hiding the fillet.
+The cmd text on the stub row must start at `lp + ELBOW_W` (col `lp+5`) to clear the entire fillet region. Starting it earlier covers fillet cols with a black virt_text background, hiding the fillet.
 
 ---
 

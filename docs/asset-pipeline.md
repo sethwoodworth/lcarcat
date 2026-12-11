@@ -71,7 +71,7 @@ callers shorten rather than clip — see `dashboard/labels.py`.
   the fillet is visible at cols 1–3 from the image's left edge. Fillet radius in the Python source:
   `r_in = min(stemW * 0.9, ch * 0.6)` device px — approximately 17 px at 19×38 px/cell.
 
-- **The 1-col bar overlap rule:** start the `LcarsBlockBar` highlight 1 col *inside* the elbow
+- **The 1-col bar overlap rule:** start the `LcarsTermBar` highlight 1 col *inside* the elbow
   (`bar_x0 = lp + ELBOW_W - 1`) to close the 1-px antialiased-edge gap visible at the bar/image
   seam. The overlapping col is covered by solid bar pixels in the image; visually seamless.
 

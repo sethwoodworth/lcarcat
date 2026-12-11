@@ -1,4 +1,4 @@
--- Shared asset helpers used by block_demo, chrome, terminal_frame, and others.
+-- Shared asset helpers used by chrome, terminal_frame, and others.
 -- Single source of truth for cell size, cache path, asset filename format, and
 -- the canonical chrome color (sourced from palette so it stays in sync).
 

@@ -6,7 +6,7 @@
 -- `rec` is a block_record (see block_record.lua).
 -- `opts.ns`, `.lp`, `.bw`, `.win`, `.cw`, `.ch`, `.image_key_prefix`.
 --
--- Geometry mirrors block_demo.lua make_A exactly:
+-- Block geometry:
 --   Header (3 rows):  h0=bar, h0+1=bar+chips+cwd, h0+2=stem-stub+cmd
 --   Content (N rows): one per rec.lines, left stem
 --   Footer (1 row):   f0=bar with left+right round caps (omitted for live)
@@ -16,7 +16,7 @@
 --   done   → LcarsTermBar        (peri)  / LcarsTermBar       (peri)
 --   failed → same as done; the red ERR chip on the footer carries the signal
 --
--- Coordinate conventions (mirror block_demo.lua):
+-- Coordinate conventions:
 --   lp, bar_x0, cap_x etc. are window cols from window-left (0-indexed, incl. gutter).
 --   Byte-based hl extmarks subtract GUTTER_W once to convert to buffer byte col.
 --   virt_text_win_col is already a window col — NO GUTTER_W subtraction.
@@ -69,7 +69,7 @@ local STATE_COLOR = {
   failed = "9999ff",  -- periwinkle: failure shows as a footer chip, not red chrome
 }
 
--- ── asset path helpers (mirror block_demo) ────────────────────────────────
+-- ── asset path helpers ───────────────────────────────────────────────────
 
 local function elbow_path(dir, cw, ch, orient, facing, color)
   return dir .. "/elbow-" .. orient .. "-" .. facing .. "-" .. color
@@ -132,7 +132,7 @@ end
 -- Drop priority when the chips don't fit, lowest-value first. Mirrors the
 -- swoop bar's drop order in zsh/prompt_lcars.zsh ("aws, py, git-state, venv,
 -- branch"). Chips tagged with a drop_group not listed here go after these;
--- untagged chips (block_demo's fixed lists) shed last.
+-- untagged chips shed last.
 local DROP_ORDER = { "aws", "awsdep", "py", "gitstate", "venv", "git" }
 
 -- chips_width: columns header_chips will consume for this colored-chip list.
@@ -303,7 +303,7 @@ function M.render_header(buf, row, rec, opts)
   local fhl = frame_hl(rec.state)
   local shl = stem_hl(rec.state)
 
-  -- bar_x0 overlaps elbow by 1 col (mirrors block_demo); vcap cells left clear
+  -- bar_x0 overlaps elbow by 1 col; vcap cells left clear
   local bar_x0 = lp + ELBOW_W - 1
   local cap_x  = lp + bw - CAP_W
   local bar_w  = cap_x - bar_x0

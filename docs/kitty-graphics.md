@@ -38,7 +38,7 @@ described under *Cursor-anchored vs windowless placement* below.
 
 - To show the bar color through a transparent image corner or fillet, paint that cell with the
   bar highlight group — the image's transparent pixels will reveal it.
-- To show black through transparent pixels, leave the cell at `Normal` / `LcarsBlockBg` (black bg).
+- To show black through transparent pixels, leave the cell at `Normal` (black bg).
 - `virt_text` overlays and `hl_group` extmarks are both below the image layer. If an image is
   placed at a column, its opaque pixels win regardless of extmark priority.
 - The inner fillet arc is transparent in the elbow PNG. If the cells behind the fillet area
