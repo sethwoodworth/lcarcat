@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv nvim-plugin:baleia.nvim
 # Integration test: term_input.lua submits to a real PTY (lcarcat-lyz)
 # Pass/fail: the command typed into the input buffer must actually execute
 # in the PTY — proved by a marker file the shell writes on submit.

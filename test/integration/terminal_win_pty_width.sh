@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: nvim-plugin:baleia.nvim
 # Integration test: :LcarsTerm sizes the PTY to the frame's content width (lcarcat-wve)
 #
 # Pass/fail:

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv nvim-plugin:baleia.nvim
 # REPRO HARNESS — not yet a pass/fail test. See lcarcat-2fq for turning it into one.
 #
 # Reproduces and measures the bug fixed in 7701abc: chrome elbow/cap images on the

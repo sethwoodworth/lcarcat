@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv nvim-plugin:baleia.nvim
 # Scenario: frame_buffer — display buffer lifecycle test (lcarcat-tq2)
 #
 # Exercises open_block / append_line / close_block across three states:

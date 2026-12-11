@@ -24,7 +24,7 @@ Load only the docs relevant to your task:
 | nvim split / pane-edge model (lcarcat-05h epic, `generate/mockup_edges.py`) | `docs/pane-edge-design-plan.md`, then `docs/nvim-chrome.md` |
 | beads sync between machines, setting up `bd` on a new machine, upgrading `bd` | `docs/beads-sync.md` |
 | clickable regions, mouse input, terminal modes | `docs/dashboard.md` — "Interaction" |
-| screenshot tests or evaluating rendering | `docs/testing.md` (what to run), then `docs/test-harness.md` (scenario mechanics) or `docs/test-tools.md` (analysis tools) |
+| running the test suite, or screenshot tests or evaluating rendering | `docs/testing.md` (what to run; `test/run_all.sh`), then `docs/test-harness.md` (scenario mechanics) or `docs/test-tools.md` (analysis tools) |
 | evaluating nvim gutter color | `docs/testing.md` — run `test/integration/nvim_eob_gutter.sh` |
 | deploy or file mappings | `docs/deployment.md` |
 | design or layout decisions | `docs/lcars-design.md` |
@@ -63,13 +63,11 @@ This project has visual debugging loops (screenshot → overlay → dump-grid �
 
 **Delegate cell-grid dumps to a subagent.** A full `test/get_cell_grid.py --dump-grid` is ~10k rows of ASCII — never let it land in the main loop. Spawn the `grid-inspector` subagent with the actual question ("is col 6 periwinkle on rows 4-16?"). It runs the query with bounded `--rows-from/--cols-from` flags and returns the answer, not the table.
 
-**Read files with `offset`/`limit`.** Never Read `block_demo.lua` in full for a make_A tweak; grep the function name first, then read a 40-line window. For the block-demo visual spec, `docs/block_demo/spec.md` is stable and small; per-tab observation logs live at `docs/block_demo/tab-<letter>-observations.md` and should be read one at a time, not all at once. This becomes doubly important around `/compact`: pre-compact full reads get re-injected as system-reminders on the next turn.
+**Read files with `offset`/`limit`.** Never Read a large module in full for a one-function tweak; grep the function name first, then read a 40-line window. This becomes doubly important around `/compact`: pre-compact full reads get re-injected as system-reminders on the next turn.
 
 **Grep before Read.** For "where is X defined" or "who calls Y", `grep -n` gives file:line pointers you can jump to with `Read` + `offset`. Whole-file reads for symbol lookup are wasteful.
 
 **Don't re-read after Edit.** The tool harness tracks file state — Edit only errors if the change failed. Re-reading to "verify" costs a full-file read for zero information.
-
-**Keep the visual spec stable.** `docs/block_demo/spec.md` is the stable expected-geometry reference — do not add session observations there. Session findings, "known issues" checklists, and fix logs go in the tab's `docs/block_demo/tab-<letter>-observations.md` file, or in `bd remember` / bead comments for cross-tab context.
 
 **Prefer bead memories over inline recap.** When you learn something durable ("the global statuscolumn always contributes 1 col"), `bd remember` it. That way the next session picks it up via `bd prime` instead of you re-deriving it from a full file read.
 

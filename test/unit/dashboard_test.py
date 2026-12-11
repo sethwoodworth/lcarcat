@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# requires: uv
 """Unit tests for the dashboard's pure logic.
 
 Everything here is testable without a terminal, a network, or a PNG: rectangle
@@ -343,6 +344,12 @@ class BlockTitlePlacementTest(unittest.TestCase):
         from dashboard.images import ImageTransmitter
         from dashboard.segments import Bar, Painter
         from dashboard.palette import PERIWINKLE
+        from generate.gen_block_text import resolve_font
+
+        try:
+            resolve_font()
+        except FileNotFoundError as error:
+            self.skipTest("%s (lcarcat-6yz.7)" % error)
 
         canvas = Canvas(self.WIDTH, 2)
         assets = AssetLibrary(CellSize(19, 38))

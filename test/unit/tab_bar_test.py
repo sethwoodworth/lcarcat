@@ -1,3 +1,4 @@
+# requires: kitty
 """Unit tests for kitty/tab_bar.py, run inside kitty's own Python.
 
 The tab bar module imports kitty internals (``kitty.fast_data_types``,
@@ -60,10 +61,13 @@ def render(titles, active, columns):
     bar.laid_out_once = True
     bar.is_vertical = False
     bar.draw_func = draw_tab
+    bar.draw_func_is_custom = True  # these three: read by update() since kitty 0.51
+    bar.tab_drop_insert_before = bar.window_drop_insert_before = None  # nothing being dragged
     bar.draw_data = SimpleNamespace(tab_bg=lambda tab: 0, tab_fg=lambda tab: 0, default_bg=0)
     bar.active_font_style = (True, False)
     bar.inactive_font_style = (False, False)
     bar.align = lambda: None
+    bar.apply_selection = lambda: None  # mouse selection highlight
     bar._update_edge_defaults = lambda is_vertical: False
     tabs = [
         SimpleNamespace(title=title, is_active=(index == active), tab_id=index + 1)

@@ -98,7 +98,7 @@ corner-top-left-9999ff-background000000-3x2cells-19x38pixels.png
 | Work on kitty config or image rendering | [`docs/kitty-graphics.md`](kitty-graphics.md), [`docs/asset-pipeline.md`](asset-pipeline.md) |
 | Work on nvim chrome (elbows, caps, frame) | [`docs/nvim-chrome.md`](nvim-chrome.md), [`docs/asset-pipeline.md`](asset-pipeline.md) |
 | Work on colors or the palette | [`docs/palette.md`](palette.md) |
-| Run screenshot tests, or see which tests exist | [`docs/testing.md`](testing.md) |
+| Run the test suite (`test/run_all.sh`), run screenshot tests, or see which tests exist | [`docs/testing.md`](testing.md) |
 | Write or debug a scenario script (kitty harness, timing, scripted input) | [`docs/test-harness.md`](test-harness.md) |
 | Inspect rendered output (cell colors, cell coordinates, line widths) | [`docs/test-tools.md`](test-tools.md) |
 | Drive nvim via kitty socket (tab nav, messages, image timing) | [`docs/nvim-harness.md`](nvim-harness.md) |
@@ -122,4 +122,3 @@ corner-top-left-9999ff-background000000-3x2cells-19x38pixels.png
 | Sync beads between machines, or set up `bd` on a new one | [`docs/beads-sync.md`](beads-sync.md) — `bd dolt pull` / `bd dolt push`; no JSONL export |
 | Pick up the nvim split / pane-edge redesign (lcarcat-05h) | [`docs/pane-edge-design-plan.md`](pane-edge-design-plan.md) — sequence, prompts, current status |
 | Understand why a design decision was made under an epic | [`docs/architecture-decisions.md`](architecture-decisions.md) |
-| Check expected block-demo geometry | [`docs/block_demo/spec.md`](block_demo/spec.md) |

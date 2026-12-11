@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv
 # Capture: single-cell image vs plain bg cell side by side.
 # Transmits a 1x1 periwinkle PNG via kitty graphics protocol, then renders:
 #   [image cell] [plain periwinkle bg cell] [plain periwinkle bg cell]

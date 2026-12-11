@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: nvim
 # Headless unit tests for lcars.pty_session._parse_chunk
 # Usage: bash test/unit/run_parser_tests.sh
 set -euo pipefail

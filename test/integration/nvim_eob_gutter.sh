@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: pyright-langserver ruff
 # Integration test: periwinkle gutter stem continues past end-of-buffer.
 # Open a short file (~11 lines) in a tall nvim window; the gutter (line-number
 # column) must remain periwinkle below line 11 all the way to the statusline.

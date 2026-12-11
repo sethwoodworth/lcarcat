@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: nvim-plugin:baleia.nvim
 # Integration test: :LcarsTerm wires frame_buffer + pty_session + term_input (lcarcat-2z9)
 # Pass/fail: real shell commands round-trip through the PTY and land in
 # frame_buffer.blocks with the right state/command/exit_code; a second

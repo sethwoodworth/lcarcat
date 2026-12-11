@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv
 # Capture: frame styles the segment library can express.
 #
 # A left-facing bracket panel beside a right-facing one, plus a column of pills.

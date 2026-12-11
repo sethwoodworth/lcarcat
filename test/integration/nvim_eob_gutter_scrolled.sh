@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: pyright-langserver ruff
 # Integration test: gutter stays periwinkle after scrolling to end-of-file.
 #
 # Open a long file (60 lines, taller than the test window) in nvim.

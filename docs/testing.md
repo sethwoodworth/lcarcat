@@ -16,6 +16,47 @@ lives in two siblings:
 
 ---
 
+## Running the suite
+
+```bash
+test/run_all.sh                     # everything: unit, integration, captures
+test/run_all.sh --kind unit         # one group (repeatable)
+test/run_all.sh --only terminal_win # tests whose name contains this
+test/run_all.sh --fail-fast         # stop at the first failure
+test/run_all.sh --keep-alive        # --fail-fast, and leave that kitty up to inspect
+test/run_all.sh --list              # names and requirements, runs nothing
+```
+
+It prints one line per test as that test finishes, and the last 15 lines of a
+failing test's log under it. Full logs are in `test/screenshots/run_all/`.
+Tests run one at a time because they share one kitty socket. The exit status is
+non-zero only for failures.
+
+| Result | Meaning |
+|--------|---------|
+| `PASS` | the test's assertions held |
+| `FAIL` | non-zero exit, or it hit `--timeout` (default 300 s) |
+| `RAN` | a capture finished. Captures assert nothing, so this says it ran, not that it looks right; see below |
+| `SKIP` | a requirement is missing on this machine. The reason is printed |
+
+A script declares what it needs, on top of what its group needs anyway (kitty,
+nvim, and on Linux sway and grim), in a comment near the top:
+
+```bash
+# requires: uv pyright-langserver nvim-plugin:baleia.nvim
+```
+
+A plain word is a command on `PATH`; `nvim-plugin:NAME` is a lazy.nvim plugin.
+Add the line when a new test depends on something not everyone has, so a missing
+tool shows as `SKIP` instead of an unreadable failure. A script that prints
+`SKIP: reason` and exits 0 is also reported as `SKIP`.
+
+Integration tests and captures run the **deployed** nvim modules in
+`~/.config`, not the repo's. The runner warns when they differ; run
+`./deploy.sh`. Unit tests run the repo copy.
+
+---
+
 ## Quick reference: which tool for which question
 
 | Question | Tool |
@@ -143,6 +184,13 @@ way to tabs. Set `LCARCAT_TAB_BAR_UNDER_TEST=<path>` to run it against another
 copy, e.g. `git show HEAD~1:kitty/tab_bar.py`, to prove a case fails without its
 fix.
 
+The test builds a `TabBar` with `object.__new__` and sets only the attributes
+`update` reads, so a kitty upgrade that reads a new one fails every case with
+`AttributeError: 'TabBar' object has no attribute ...`. Add the attribute in
+`render()`. Kitty 0.51 added `draw_func_is_custom`, `tab_drop_insert_before`,
+`window_drop_insert_before` and `apply_selection`. This is not a sign that the
+patched kitty is needed.
+
 ### test/unit/run_osc_roundtrip_tests.sh
 
 ```bash
@@ -166,8 +214,11 @@ cannot silently drift apart.
 ### test/unit/dashboard_test.py
 
 ```bash
-python3 test/unit/dashboard_test.py
+uv run --quiet --with astropy --with pillow --with blessed python test/unit/dashboard_test.py
 ```
+
+Three label tests skip when no block-letter font is installed (Antonio; see
+`lcarcat-6yz.7`).
 
 Covers the dashboard's pure logic: rectangle splits (every split must fill its
 rect exactly, at every width), column-accurate text measurement and truncation,
@@ -218,7 +269,6 @@ These produce PNGs in `test/screenshots/<name>/` but have no programmatic assert
 
 | Script | What it captures |
 |--------|-----------------|
-| `block_demo.sh` | LCARS block frame styles in a scratch buffer |
 | `dashboard.sh` | The LCARS dashboard, one shot per layout. Uses `--hold`: a dashboard that *exits* cannot be shot honestly — the alternate screen tears the frame down on the way out, and on the normal screen the shell prompt that follows scrolls the outer header bar into scrollback before the capture runs |
 | `tab_bar.sh` | The custom LCARS tab bar at one, two and three tabs. Builds an **isolated** kitty config directory from the repo — a `tab_bar.py` that raises takes the strip down in every window, so it must not be tested by deploying it first. To try it by hand with no screenshots, use `test/tab_bar_sandbox.sh` (below) |
 | `frame_buffer.sh` | frame_buffer lifecycle: done/live/failed blocks via open_block→append_line→close_block |

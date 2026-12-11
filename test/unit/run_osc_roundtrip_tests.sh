@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: nvim
 # Cross-language round-trip: the real zsh emitter's bytes, through the real lua
 # parser.
 #

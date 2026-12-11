@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv
 # Scenario: frame_renderer visual test — render all three states in a scratch buffer.
 #
 # Writes a scratch buffer with three render_block calls (live, done, failed) and

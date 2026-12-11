@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: nvim
 # Headless unit tests for lcars.block_chips + frame_renderer chip fitting.
 # Usage: bash test/unit/run_chips_tests.sh
 set -euo pipefail

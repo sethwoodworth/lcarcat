@@ -32,10 +32,12 @@ SS = 4  # supersample factor, matching gen_swoops
 #: Candidate faces, in preference order. Swiss 911 Ultra Compressed is the canon
 #: LCARS face and ships with nothing. Antonio is the closest free stand-in and
 #: the one this repo's own pages set their headings in (`brew install
-#: font-antonio`); the rest are macOS built-ins, kept as a fallback so a machine
+#: font-antonio`; on Linux, Google Fonts' file in ~/.local/share/fonts); the rest
+#: are macOS built-ins, kept as a fallback so a machine
 #: without Antonio still renders something in the right spirit.
 FONT_CANDIDATES = (
     os.path.expanduser("~/Library/Fonts/Antonio[wght].ttf"),
+    os.path.expanduser("~/.local/share/fonts/Antonio[wght].ttf"),
     "/opt/homebrew/Caskroom/font-antonio/latest/Antonio[wght].ttf",
     "/System/Library/Fonts/Supplemental/Impact.ttf",
     "/System/Library/Fonts/Supplemental/DIN Condensed Bold.ttf",

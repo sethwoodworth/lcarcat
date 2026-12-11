@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: nvim-plugin:baleia.nvim
 # Integration test: alternate-screen passthrough (lcarcat-biv)
 #
 # Pass/fail: running a full-screen program inside :LcarsTerm puts a terminal

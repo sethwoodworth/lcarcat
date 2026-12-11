@@ -96,6 +96,8 @@ SYMBOL_FONT_PATTERNS = (
 )
 
 SYMBOL_FONT_ROOTS = (
+    os.path.expanduser("~/.local/share/fonts"),  # Linux; first, so a newer Noto beats the distro's
+    "/usr/share/fonts",
     os.path.expanduser("~/Library/Fonts"),
     "/Library/Fonts",
     "/System/Library/Fonts",

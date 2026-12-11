@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# requires: uv
 # Capture: the LCARS dashboard, one screenshot per layout.
 #
 # Reference shots for human evaluation, not an assertion — the questions this
