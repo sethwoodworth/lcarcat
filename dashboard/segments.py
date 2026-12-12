@@ -575,6 +575,7 @@ def draw_rail(
     blocks: Sequence[RailBlock] = (),
     gap: int = 1,
     align_labels: str = "right",
+    seam: str = "",
 ) -> None:
     """Fill a vertical rail with stacked blocks.
 
@@ -605,6 +606,7 @@ def draw_rail(
     # One gap between each pair, plus one at each end.
     heights = _proportional(rect.height - gap * (len(blocks) + 1), weights)
 
+    seam_rows = []
     y = rect.y + gap
     for index, (block, height) in enumerate(zip(blocks, heights)):
         if height <= 0:
@@ -612,6 +614,14 @@ def draw_rail(
         body = Rect(rect.x, y, rect.width, height)
         canvas.fill(body, block.color or accent(index))
         painter.claim(body, block.action, block.label)
+        if seam and index < len(blocks) - 1:
+            # A black glyph on a block's own colour: a seam thinner than the
+            # row a gap would cost. It goes on whichever side of the boundary
+            # puts its ink on the boundary itself -- for some glyphs that is
+            # the next block's first row, so seams wait until every block is
+            # filled.
+            seam_rows.append(body.bottom if seam in SEAMS_INKED_AT_START
+                             else body.bottom - 1)
         if block.label and rect.width >= 3:
             # Abbreviate rather than clip: a rail is a few columns wide, and
             # STLLR reads where STELL does not. Same ladder the bar titles use.
@@ -625,6 +635,180 @@ def draw_rail(
                 canvas.text(rect.x + 1, label_row, label,
                             foreground=block.label_color or CANVAS)
         y += height + gap
+    for row in seam_rows:
+        canvas.text(rect.x, row, seam * rect.width, foreground=CANVAS)
+
+
+class UprightSeam(Enum):
+    """The black glyph drawn across an upright stem where two segments meet.
+
+    U+2580..U+2588, the block elements whose ink spans the cell's full width.
+    kitty draws block elements itself rather than from the font, so each band
+    meets both cell edges exactly. Named for the Unicode character.
+    """
+
+    UPPER_HALF = "\u2580"
+    LOWER_ONE_EIGHTH = "\u2581"
+    LOWER_ONE_QUARTER = "\u2582"
+    LOWER_THREE_EIGHTHS = "\u2583"
+    LOWER_HALF = "\u2584"
+    LOWER_FIVE_EIGHTHS = "\u2585"
+    LOWER_THREE_QUARTERS = "\u2586"
+    LOWER_SEVEN_EIGHTHS = "\u2587"
+    FULL = "\u2588"
+
+
+class LyingSeam(Enum):
+    """The black glyph drawn across a lying stem where two segments meet.
+
+    U+2588..U+2590, the block elements whose ink spans the cell's full height.
+    """
+
+    FULL = "\u2588"
+    LEFT_SEVEN_EIGHTHS = "\u2589"
+    LEFT_THREE_QUARTERS = "\u258a"
+    LEFT_FIVE_EIGHTHS = "\u258b"
+    LEFT_HALF = "\u258c"
+    LEFT_THREE_EIGHTHS = "\u258d"
+    LEFT_ONE_QUARTER = "\u258e"
+    LEFT_ONE_EIGHTH = "\u258f"
+    RIGHT_HALF = "\u2590"
+
+
+#: Seam glyphs whose ink hugs the START of the cell -- its top edge in an
+#: upright stem, its left edge in a lying one. They are drawn in the cell after
+#: a boundary; every other glyph in the cell before it, so the ink always lands
+#: on the boundary itself.
+SEAMS_INKED_AT_START = frozenset(
+    "\u2580\u2594"                                       # upper half, upper 1/8
+    "\u2589\u258a\u258b\u258c\u258d\u258e\u258f"    # left 7/8 .. left 1/8
+)
+
+#: Where a stem meets an elbow the seam must hug the other edge of its cell.
+#: These are the glyphs whose mirror image is also a single code point; a
+#: glyph missing here draws no seam against the elbows.
+SEAM_MIRRORS = {
+    "\u2581": "\u2594", "\u2594": "\u2581",   # lower 1/8 <-> upper 1/8
+    "\u2584": "\u2580", "\u2580": "\u2584",   # lower half <-> upper half
+    "\u258f": "\u2595", "\u2595": "\u258f",   # left 1/8 <-> right 1/8
+    "\u258c": "\u2590", "\u2590": "\u258c",   # left half <-> right half
+    "\u2588": "\u2588",                         # full block
+}
+
+
+def _end_seams(seam: str):
+    """The glyphs for the stem's first and last cell, against the elbows."""
+    if seam in SEAMS_INKED_AT_START:
+        return seam, SEAM_MIRRORS.get(seam, "")
+    return SEAM_MIRRORS.get(seam, ""), seam
+
+
+def draw_bracket(
+    painter: Painter,
+    rect: Rect,
+    color: Color,
+    blocks: Sequence[RailBlock] = (),
+    facing: str = "left",
+    stem_columns: int = 1,
+    stub_columns: int = 2,
+    seam: Optional[UprightSeam] = None,
+) -> None:
+    """A thin segmented bracket: a stem whose ends turn inward through elbows.
+
+    The stem runs down the ``facing`` edge of ``rect``; the stub reaches
+    ``stub_columns`` past it, so the bracket is ``stem_columns + stub_columns``
+    wide whatever ``rect`` says. Everything sits on whole cells: the elbows are
+    images one stub row plus one fillet row tall, and the stem between them is
+    a rail -- solid with no ``blocks``, segmented with them. The segments butt
+    against each other with no black row between them; ``seam`` picks a glyph
+    drawn in black on each boundary instead, and against both elbows.
+    """
+    glyph = UprightSeam(seam).value if seam else ""
+    elbow_rows = 2
+    width = stem_columns + stub_columns
+    if not rect or rect.height < 2 * elbow_rows + 1 or stub_columns < 1:
+        return
+    x = rect.x if facing == "left" else rect.right - width
+    for orientation, y in (("top", rect.y), ("bottom", rect.bottom - elbow_rows)):
+        asset = painter.assets.elbow(
+            color, orientation, facing=facing, columns=width,
+            bar_rows=1, stem_rows=1, stem_columns=stem_columns,
+        )
+        painter.canvas.place_image(x, y, painter.register(asset),
+                                   asset.columns, asset.rows)
+    stem_x = x if facing == "left" else x + width - stem_columns
+    draw_rail(painter,
+              Rect(stem_x, rect.y + elbow_rows, stem_columns,
+                   rect.height - 2 * elbow_rows),
+              color, blocks, gap=0, seam=glyph)
+    if glyph and blocks:
+        first, last = _end_seams(glyph)
+        if first:
+            painter.canvas.text(stem_x, rect.y + elbow_rows,
+                                first * stem_columns, foreground=CANVAS)
+        if last:
+            painter.canvas.text(stem_x, rect.bottom - elbow_rows - 1,
+                                last * stem_columns, foreground=CANVAS)
+
+
+def draw_lying_bracket(
+    painter: Painter,
+    rect: Rect,
+    color: Color,
+    blocks: Sequence[RailBlock] = (),
+    side: str = "top",
+    stub_columns: int = 2,
+    seam: Optional[LyingSeam] = None,
+) -> None:
+    """:func:`draw_bracket` turned on its side: a bar whose ends turn through
+    elbows into short stubs, which point down from a ``top`` bracket and up
+    from a ``bottom`` one.
+
+    ``rect`` is two rows tall -- the bar and the stub row -- and the bar's
+    segments run left to right between the elbows. It uses the same elbow
+    images as the upright bracket: their bar becomes this bracket's stem, and
+    their stem its stub, ``stub_columns`` thick.
+    """
+    glyph = LyingSeam(seam).value if seam else ""
+    elbow_columns = stub_columns + 2
+    if not rect or rect.height < 2 or rect.width < 2 * elbow_columns + 1:
+        return
+    canvas = painter.canvas
+    for facing, x in (("left", rect.x), ("right", rect.right - elbow_columns)):
+        asset = painter.assets.elbow(
+            color, side, facing=facing, columns=elbow_columns,
+            bar_rows=1, stem_rows=1, stem_columns=stub_columns,
+        )
+        canvas.place_image(x, rect.y, painter.register(asset),
+                           asset.columns, asset.rows)
+
+    bar_y = rect.y if side == "top" else rect.y + 1
+    bar_x = rect.x + elbow_columns
+    bar_width = rect.width - 2 * elbow_columns
+    if not blocks:
+        canvas.fill(Rect(bar_x, bar_y, bar_width, 1), color)
+        return
+    widths = _proportional(bar_width, [max(0.01, b.weight) for b in blocks])
+    seam_columns = []
+    x = bar_x
+    for index, (block, width) in enumerate(zip(blocks, widths)):
+        if width <= 0:
+            continue
+        canvas.fill(Rect(x, bar_y, width, 1), block.color or accent(index))
+        if glyph and index < len(blocks) - 1:
+            # As in draw_rail: placed after every block is filled, because a
+            # start-inked glyph sits in the next block's first column.
+            seam_columns.append(x + width if glyph in SEAMS_INKED_AT_START
+                                else x + width - 1)
+        x += width
+    for column in seam_columns:
+        canvas.text(column, bar_y, glyph, foreground=CANVAS)
+    if glyph:
+        first, last = _end_seams(glyph)
+        if first:
+            canvas.text(bar_x, bar_y, first, foreground=CANVAS)
+        if last:
+            canvas.text(bar_x + bar_width - 1, bar_y, last, foreground=CANVAS)
 
 
 def _proportional(total: int, weights: Sequence[float]) -> List[int]:
@@ -650,11 +834,25 @@ class PanelStyle(Enum):
                  Both bars terminate in caps, so there are no T junctions.
     ``HEADER``   a header bar only, for panes too short to carry a rail.
     ``PLAIN``    no chrome; the widget owns every cell of its rect.
+    ``BRACKET_FRAME_UPRIGHT``  a mirrored pair of thin segmented brackets down
+                 the left and right edges (gallery D1). No title bar.
+    ``BRACKET_FRAME_LYING``    the same pair on its side: one bracket along the
+                 top edge, stubs pointing down, one along the bottom pointing up.
     """
 
     BRACKET = "bracket"
     HEADER = "header"
     PLAIN = "plain"
+    BRACKET_FRAME_UPRIGHT = "bracket-frame-upright"
+    BRACKET_FRAME_LYING = "bracket-frame-lying"
+
+
+#: A bracket frame's stem and stub, in cells. Two columns of stem against one
+#: row of stub is the pair that comes out nearly equal in pixels.
+BRACKET_FRAME_STEM_COLUMNS = 2
+BRACKET_FRAME_STUB_COLUMNS = 2
+#: Segment proportions when the layout gives no blocks: the gallery's D1.
+BRACKET_FRAME_BLOCKS = tuple(RailBlock(weight=weight) for weight in (3, 1, 5, 1.5))
 
 
 @dataclass
@@ -682,6 +880,9 @@ class Panel:
     #: dashboard can be compared both ways without an edit; a title that does
     #: not fit even abbreviated falls back to cell text.
     title_blocks: bool = field(default_factory=lambda: BLOCK_TITLES)
+    #: The seam glyph for a bracket frame: an :class:`UprightSeam` for
+    #: ``BRACKET_FRAME_UPRIGHT``, a :class:`LyingSeam` for the lying one.
+    seam: Optional[Enum] = None
 
     @property
     def mirrored(self) -> bool:
@@ -691,6 +892,10 @@ class Panel:
     def draw(self, painter: Painter) -> Rect:
         if self.style is PanelStyle.PLAIN:
             return self.rect
+        if self.style is PanelStyle.BRACKET_FRAME_UPRIGHT:
+            return self._draw_upright_frame(painter)
+        if self.style is PanelStyle.BRACKET_FRAME_LYING:
+            return self._draw_lying_frame(painter)
         if not self.rect or self.rect.height < self.header_rows + 2:
             return self.rect
 
@@ -755,6 +960,38 @@ class Panel:
 
         return Rect(content_left, rail_top, content_width,
                     max(0, rail_bottom - rail_top))
+
+    def _draw_upright_frame(self, painter: Painter) -> Rect:
+        """Brackets down both sides; the content sits between them, one clear
+        column inside each stub."""
+        rect = self.rect
+        width = BRACKET_FRAME_STEM_COLUMNS + BRACKET_FRAME_STUB_COLUMNS
+        if rect.width < 2 * (width + 1) + 1 or rect.height < 5:
+            return rect
+        blocks = self.rail_blocks or BRACKET_FRAME_BLOCKS
+        for facing in ("left", "right"):
+            draw_bracket(painter, rect, self.color, blocks, facing=facing,
+                         stem_columns=BRACKET_FRAME_STEM_COLUMNS,
+                         stub_columns=BRACKET_FRAME_STUB_COLUMNS,
+                         seam=self.seam)
+        return Rect(rect.x + width + 1, rect.y, rect.width - 2 * (width + 1),
+                    rect.height)
+
+    def _draw_lying_frame(self, painter: Painter) -> Rect:
+        """Brackets along the top and bottom; the content sits between them,
+        one clear row inside each stub."""
+        rect = self.rect
+        elbow_rows = 2
+        if rect.height < 2 * (elbow_rows + 1) + 1:
+            return rect
+        blocks = self.rail_blocks or BRACKET_FRAME_BLOCKS
+        for side, y in (("top", rect.y), ("bottom", rect.bottom - elbow_rows)):
+            draw_lying_bracket(painter, Rect(rect.x, y, rect.width, elbow_rows),
+                               self.color, blocks, side=side,
+                               stub_columns=BRACKET_FRAME_STEM_COLUMNS,
+                               seam=self.seam)
+        return Rect(rect.x, rect.y + elbow_rows + 1, rect.width,
+                    rect.height - 2 * (elbow_rows + 1))
 
 
 # --------------------------------------------------------------------------

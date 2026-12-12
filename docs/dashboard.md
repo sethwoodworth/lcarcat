@@ -247,7 +247,7 @@ competes with the chrome that is supposed to carry the design.
 | `operations` | work only, holodeck-panel style — Jira as a three-column catalogue, PRs as capped pills |
 | `astrometrics` | *(default)* facing frames — large orrery left with a right-facing elbow, moon and sun right |
 | `stellar-cartography` | the sky alone — full-height orrery, sky readout, moon, clock; no work panes |
-| `viewscreen` | ambient — an oversized clock with sky and queue counts |
+| `viewscreen` | *(temporarily)* a bench for the bracket frames — the moon between upright brackets, and between lying brackets |
 
 A layout is the only place that decides which widgets exist, where they go, and
 what color their chrome is. Adding a fifth layout means adding a class; it does
