@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Scenario: visual validation of zsh prompt left-cell / elbow-stem alignment.
-# Prints one PNG path per line; a subagent should Read each to evaluate.
+# requires: uv
+# Integration test: the zsh prompt's elbow/stem is flush with the left edge (lcarcat-6cn).
+# Each capture is checked by test/check_prompt_left_edge.py; exit 0 if all pass.
 #
-# Evaluation criteria:
+# Captures:
 #   01-shell-baseline        — initial shell prompt, check elbow-to-first-cell alignment
 #   02-multiline-entry       — PS2 continuation prompt visible during multi-line input
 #   03-after-nop-execution   — prompt redrawn after executing a multi-line NOP command
 
-set -euo pipefail
+set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 H="$REPO/test/screenshot_harness.sh"
@@ -35,4 +36,10 @@ sleep 0.8
 
 "$H" snapshot "03-after-nop-execution"
 
-# Teardown runs via the EXIT trap above.
+failed=0
+for shot in 01-shell-baseline 02-multiline-entry 03-after-nop-execution; do
+  flag=""; [ "$shot" = 03-after-nop-execution ] && flag="--stardate"
+  echo "=== $shot"
+  uv run --quiet --script "$REPO/test/check_prompt_left_edge.py" "$SHOT_DIR/$shot.png" $flag || failed=1
+done
+[ "$failed" -eq 0 ] && echo "PASS: all checks passed" || { echo "FAIL: see above"; exit 1; }

@@ -247,6 +247,10 @@ Each script exits 0 on pass, 1 on failure. Safe to run in CI or as a pre-commit 
 | `cmd_buffer_target_pane.sh` | Submitted text reaches RIGHT pane; LEFT pane is clean (regression: lcarcat-08g.1) |
 | `terminal_win.sh` | `:LcarsTerm` round-trips real commands through the PTY; session reuse and teardown (lcarcat-2z9) |
 | `terminal_win_pty_width.sh` | PTY `COLUMNS` equals the frame's content width; wide output stays inside the bar (regression: lcarcat-wve) |
+| `prompt_input_line.sh` | The prompt's input line: cursor clear of the elbow's fillet, stem unbroken, at two output scales (lcarcat-5qq) |
+| `prompt_elbow_alignment.sh` | Elbow/stem flush with the left edge at the baseline prompt, a multi-line (PS2) entry, and after a command (`check_prompt_left_edge.py`) |
+| `prompt_left_edge_pixel.sh` | No sub-cell inset at the left edge once the STARDATE line is up. For a row-by-row dump use `analyze_left_edge.py` |
+| `prompt_resize_regen.sh` | The same left-edge checks at baseline, after a font zoom (cell size must really change, and is re-measured), and restored |
 | `alternate_screen.sh` | A full-screen program gets an emulator float and its keystrokes; quitting it returns to the frame leaving an empty block; `:LcarsTermExitAlternateScreen` recovers from one that never restores the screen (lcarcat-biv) |
 
 Run all integration tests:
@@ -273,9 +277,6 @@ These produce PNGs in `test/screenshots/<name>/` but have no programmatic assert
 | `tab_bar.sh` | The custom LCARS tab bar at one, two and three tabs. Builds an **isolated** kitty config directory from the repo — a `tab_bar.py` that raises takes the strip down in every window, so it must not be tested by deploying it first. To try it by hand with no screenshots, use `test/tab_bar_sandbox.sh` (below) |
 | `frame_buffer.sh` | frame_buffer lifecycle: done/live/failed blocks via open_block→append_line→close_block |
 | `cmd_buffer_theme.sh` | Orange gutter in command buffer; periwinkle above |
-| `prompt_elbow_alignment.sh` | Elbow image aligned with stem bg cell |
-| `prompt_left_edge_pixel.sh` | Sub-pixel left edge (feed to `analyze_left_edge.py`) |
-| `prompt_resize_regen.sh` | Alignment at baseline, larger, and restored font size |
 | `rich_demo.sh` | Full 3-pane README hero layout |
 | `terminal_frame.sh` | LCARS swoop prompt inside a full-window nvim `:terminal` |
 | `trivial_image_alignment.sh` | 1-cell image vs plain bg cell (uses `test/fixtures/trivial_align_test.py`) |
@@ -289,10 +290,9 @@ These produce PNGs in `test/screenshots/<name>/` but have no programmatic assert
 
 When changing cell dimensions, font, or `gen_swoops.py` output:
 
-1. Run `prompt_left_edge_pixel.sh` → feed the PNG to `analyze_left_edge.py` to verify zero sub-cell inset.
-2. Run `prompt_resize_regen.sh` → confirm alignment survives a mid-session font zoom.
-3. Run `nvim_eob_gutter.sh` → confirm the gutter assertion still passes at the new cell dims.
-4. Inspect screenshots manually against the checklist in `docs/lcars-design.md`.
+1. Run `prompt_left_edge_pixel.sh` and `prompt_resize_regen.sh` → they assert zero sub-cell inset, at the baseline and across a mid-session font zoom.
+2. Run `nvim_eob_gutter.sh` → confirm the gutter assertion still passes at the new cell dims.
+3. Inspect screenshots manually against the checklist in `docs/lcars-design.md`.
 
 Pass `--cellw` and `--cellh` explicitly to `analyze_gutter_cells.py` if you've changed the test font size:
 

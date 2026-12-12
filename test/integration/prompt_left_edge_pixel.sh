@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Scenario: capture left-edge pixel data for prompt alignment diagnosis.
-# Executes a NOP command so the STARDATE line appears, then screenshots.
-# Prints the PNG path; a pixel analysis script reads it.
+# requires: uv
+# Integration test: no sub-cell inset at the prompt's left edge (lcarcat-6cn).
+# Runs a NOP so the STARDATE line appears, snapshots, and asserts with
+# test/check_prompt_left_edge.py. For a row-by-row dump of the same capture, feed
+# the PNG to test/analyze_left_edge.py.
 
-set -euo pipefail
+set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 H="$REPO/test/screenshot_harness.sh"
@@ -21,3 +23,5 @@ sleep 2.0
 sleep 1.0
 
 "$H" snapshot "prompt-left-edge"
+
+uv run --quiet --script "$REPO/test/check_prompt_left_edge.py" "$SHOT_DIR/prompt-left-edge.png" --stardate
