@@ -28,6 +28,7 @@ Load only the docs relevant to your task:
 | evaluating nvim gutter color | `docs/testing.md` — run `test/integration/nvim_eob_gutter.sh` |
 | deploy or file mappings | `docs/deployment.md` |
 | design or layout decisions | `docs/lcars-design.md` |
+| a new LCARS shape (bracket, sweep, half-pill, progress pill, cascade…) — what it should look like | `docs/lcars-gallery.html` (canvas source; header comment has the link) |
 | measuring a shape off a reference prop (elbow radii, arm widths) | `docs/elbow-measurement.md` |
 | any text output, glyphs, or symbols (shell scripts, hooks, prompts) | `docs/lcars-design.md` (glyph kit) |
 | why a design decision was made under an epic | `docs/architecture-decisions.md` |
