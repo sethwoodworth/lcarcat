@@ -153,13 +153,22 @@ def make_swoop(path, color, cols, stem_rows, cellw, cellh, flip, mirror=False,
     r_out = min(ELBOW_OUTER_RADIUS_OVER_THICK_ARM * thick_arm, W, H)
     r_in = min(ELBOW_INNER_OVER_OUTER_RADIUS * r_out, H - barH, W - stemW)
 
+    # PIL's polygon() fills the pixel its boundary lies on, so a right- or
+    # bottom-facing edge drawn at coordinate N covers pixel N as well: one
+    # supersampled pixel (a quarter of a real one at SS=4) too far out. Left of
+    # the stem and above the bar the edge starts at pixel 0 and is exact. Pull
+    # the interior edges in by that pixel (`IN`) so they end on the cell boundary
+    # the prompt's plain background cells end on; otherwise the downscale leaves a
+    # ~25% pixel past the bar's bottom edge and past the stem's right edge
+    # (lcarcat-3zf).
+    IN = 1
     pts = []
     pts.append((r_out, 0))                 # top edge start
     pts.append((W, 0))                     # top edge -> right
-    pts.append((W, barH))                  # right edge down
-    pts.append((stemW + r_in, barH))       # bottom edge of bar -> toward stem
-    pts += arc(stemW + r_in, barH + r_in, r_in, 270, 180)  # inner concave fillet
-    pts.append((stemW, H))                 # stem right edge down
+    pts.append((W, barH - IN))             # right edge down
+    pts.append((stemW + r_in, barH - IN))  # bottom edge of bar -> toward stem
+    pts += arc(stemW + r_in - IN, barH + r_in - IN, r_in, 270, 180)  # inner concave fillet
+    pts.append((stemW - IN, H))            # stem right edge down
     pts.append((0, H))                     # stem bottom -> left
     pts.append((0, r_out))                 # left edge up
     pts += arc(r_out, r_out, r_out, 180, 270)              # outer rounded corner
@@ -174,7 +183,10 @@ def make_swoop(path, color, cols, stem_rows, cellw, cellh, flip, mirror=False,
     if corner_bg is not None:
         draw.rectangle([0, 0, r_out, r_out], fill=corner_bg)
     draw.polygon(pts, fill=color)
-    img = img.resize((cols * cellw, (bar_rows + stem_rows) * cellh), Image.LANCZOS)
+    # BOX, not LANCZOS: an exact area average. Lanczos rings on a hard edge and
+    # leaves ~6% wrong on both sides of it, so an edge that is pixel-exact in the
+    # drawing still comes out slightly soft next to a plain background cell.
+    img = img.resize((cols * cellw, (bar_rows + stem_rows) * cellh), Image.BOX)
     if flip:
         img = img.transpose(Image.FLIP_TOP_BOTTOM)
     if mirror:

@@ -224,20 +224,20 @@ The separation from the chip beside it is two columns, `[1 black][1 bar color]`,
 
 ## Input line (PROMPT)
 
-The input line draws the elbow's third grid row (stem stub + inner fillet) as real placeholder cells, making the stem a pixel-exact continuation of the bar above:
+The input line draws the elbow's third grid row (stem stub + inner fillet) as real placeholder cells, making the stem a pixel-exact continuation of the bar above. It draws **three** cells, not two, because the fillet's tail runs into the third column; with two, the tail was cut at the cell boundary and the cursor, which starts there, touched it (`lcarcat-5qq`):
 
 ```zsh
-PROMPT="%{ESC[48;2;0;0;0mESC[38;5;${left_id}m%}${_s0}${_s1}%{ESC[0m%}"
+PROMPT="%{ESC[48;2;0;0;0mESC[38;5;${left_id}m%}${_s0}${_s1}${_s2}%{ESC[0m%}"
 ```
 
-Where `_s0` = `U+10EEEE` + row-2 diacritic + col-0 diacritic, and `_s1` = row-2 + col-1.
+Where `_s0` = `U+10EEEE` + row-2 diacritic + col-0 diacritic, `_s1` = row-2 + col-1, and `_s2` = row-2 + col-2.
 
-zsh counts each placeholder cell as 1 display column (verified), so PROMPT stays width-correct with the editable area at col 3; the ESC runs are `%{…%}`-wrapped as zero-width.
+zsh counts each placeholder cell as 1 display column (verified), so PROMPT stays width-correct with the editable area at col 4; the ESC runs are `%{…%}`-wrapped as zero-width.
 
-`PROMPT2` continues the stem below as a plain periwinkle background cell (no fillet):
+`PROMPT2` continues the stem below as a plain periwinkle background cell (no fillet), then pads to the same three columns so continuation lines line up with the first:
 
 ```zsh
-PROMPT2="%K{#9999ff} %k "
+PROMPT2="%K{#9999ff} %k  "
 ```
 
 ---

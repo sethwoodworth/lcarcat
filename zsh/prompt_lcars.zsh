@@ -560,18 +560,23 @@ _lcars_swoop_precmd() {
   _lc_ph "$right_id" 1 "$right_w" "$rflat"; print
 
   # Input line (elbow grid row 2). The stem stub + inner fillet ARE the elbow image's third
-  # row, so drawing them as the real placeholder cells (grid row 2, cols 0-1) makes the stem
+  # row, so drawing them as the real placeholder cells (grid row 2, cols 0-2) makes the stem
   # a pixel-exact continuation of the bar above — same image, so no seam and the fillet is
-  # kept. zsh counts each placeholder cell as 1 display column (verified), so PROMPT stays
-  # width-correct with the editable area at col 3; the ESC runs are %{…%}-wrapped as zero
-  # width. PROMPT2 continues the stem below as a plain periwinkle bg cell (no fillet), which
-  # lines up under the image stem at col 1. A cap on the left has no stem → both plain.
+  # kept. Three cells, not two: the fillet's tail runs into col 2 (stem width + fillet radius
+  # is more than two cells at every cell size), so with two the tail was cut at the cell
+  # boundary and the cursor, starting there, touched it (lcarcat-5qq). zsh counts each
+  # placeholder cell as 1 display column (verified), so PROMPT stays width-correct with the
+  # editable area at col 4 (1-based); the ESC runs are %{…%}-wrapped as zero width.
+  # PROMPT2 continues the stem below as a plain periwinkle bg cell (no fillet), which lines
+  # up under the image stem at col 1, then pads to the same width. A cap on the left has no
+  # stem → both plain.
   if (( left_elbow )); then
     local E=$'\e'
     local _s0="${_LC_PH}${_LC_RD[3]}${_LC_RD[1]}"   # grid row 2, col 0: stem
     local _s1="${_LC_PH}${_LC_RD[3]}${_LC_RD[2]}"   # grid row 2, col 1: inner fillet
-    PROMPT="%{${E}[48;2;0;0;0m${E}[38;5;${left_id}m%}${_s0}${_s1}%{${E}[0m%}"
-    PROMPT2="%K{#9999ff} %k "
+    local _s2="${_LC_PH}${_LC_RD[3]}${_LC_RD[3]}"   # grid row 2, col 2: fillet tail
+    PROMPT="%{${E}[48;2;0;0;0m${E}[38;5;${left_id}m%}${_s0}${_s1}${_s2}%{${E}[0m%}"
+    PROMPT2="%K{#9999ff} %k  "
   else
     PROMPT="  "; PROMPT2="  "
   fi

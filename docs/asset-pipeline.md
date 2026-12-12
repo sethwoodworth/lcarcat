@@ -135,6 +135,15 @@ uv run --with pillow $_LCARS_GEN_PY \
 
 This is cheap when assets already exist. It only runs `gen_swoops.py` on a cache miss.
 
+> **Edges are pixel-exact on purpose.** `make_swoop` draws at 4x and shrinks with a
+> box filter, and pulls its right- and bottom-facing interior edges in by one
+> supersampled pixel, because PIL's `polygon()` fills its boundary pixel. Without
+> both, the bar's bottom edge and the stem's right edge carried a ~25% pixel past
+> the cell boundary (a faint line under the bar, a stem a quarter pixel too wide
+> next to a plain background cell), and Lanczos left ~6% ringing on either side
+> (`lcarcat-3zf`). Measure an edge as the alpha across it: `[255, 255, 0, 0, 0]`
+> is right.
+>
 > **A geometry change does not invalidate anything.** Asset filenames encode the
 > kind, colour, cell count and cell pixel size — never the corner radii. So after
 > editing a shape in `gen_swoops.py` (say the elbow radius constants), every
