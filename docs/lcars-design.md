@@ -33,9 +33,19 @@ LCARS chrome is split into two kinds of pieces:
 | elbow | Rounded outer corner + inner fillet, 3 rows (bar 2 + stem 1) | PNG |
 | stem | 1-cell-wide vertical drop from the elbow | Terminal cells |
 | cap | Right half-round end cap | PNG |
-| pill | Segment capped on both ends (not yet implemented in zsh) | Cells + 2 caps |
+| pill | Segment capped on both ends (dashboard: `draw_pill`, `draw_pill_stack`; not in zsh) | Cells + 2 caps |
+| half-pill | Segment flat on one side and capped on the other | Cells + 1 cap |
 | chip | Labeled segment in a bar: a *color* chip or a *label* chip | Terminal cells |
+| seam | Black cell separating two segments: 1 column across a bar, 1 row down a rail | Terminal cells |
 | notch | One-column accent stripe standing before a cap | Terminal cells |
+| pre-cap buffer | The 2 bar-color cells immediately before a cap (bar color, never a seam) | Terminal cells |
+| bracket frame | Stem cut into segments by seams, ending in a thin elbow and inward stub at both ends; used in mirrored pairs | Elbow PNGs + cells |
+| sweep | Two elbows facing opposite ways, joined by a bar | Elbow PNGs + cells |
+| button column | Blocks or half-pills stacked as a free-standing control | Cells (+ caps) |
+| foot | Rounded outer corner on the last block of a spine or column | Cells + corner PNG |
+| wrist | Where a bar steps down from 2 rows to 1, marked by a seam | Cells + 1-row cap PNG |
+| progress pill | Capped track with a capped fill; below one cap pair's width, the cap pair alone | Cells + caps |
+| data cascade | Grid of right-aligned numbers updated on the redraw tick | Terminal cells |
 
 ### bar
 Full-width, dynamic to `$COLUMNS`; 2 rows tall by convention. The bar is the canvas that chips, notches and caps sit on.
@@ -46,19 +56,19 @@ The L-corner where a horizontal bar turns into a vertical stem. Two variants: **
 The **elbow** image is 3 rows tall (bar 2 + stem 1) and contains the rounded outer corner plus the inner concave fillet. The stem continues below as a background cell (via `PROMPT2`).
 
 ### cap
-The half-round end of a bar — punctuation, like a period. Only at bar termination points, never mid-bar. There must always be at least 2 bar-color cells immediately before the cap — a visual breathing gap that lets the round end read as a natural continuation of the bar rather than a blob stuck to the last chip. Chips and text must never run up to the cap's edge.
+The half-round end of a bar — punctuation, like a period. Only at bar termination points, never mid-bar. There must always be a **pre-cap buffer** of at least 2 bar-color cells immediately before the cap. It is bar color, not a seam: it lets the round end read as a natural continuation of the bar rather than a blob stuck to the last chip. Chips and text must never run up to the cap's edge.
 
 #### notch — the vertical highlight before a cap
 A **notch** is not a kind of chip. It is a *one-column vertical accent stripe*
-standing in the bar just before the cap, held apart from its neighbours by
-black:
+standing in the bar just before the cap, held apart from its neighbours by a
+seam on each side:
 
 ```
-[ … bar … ][black][accent][black][accent accent][cap]
+[ … bar … ][seam][accent][seam][accent accent][cap]
                     ↑notch              ↑pre-cap buffer
 ```
 
-One column of bar color, a black column on each side of it, then the pre-cap
+One column of bar color, a seam on each side of it, then the pre-cap
 buffer and the cap. It reads as a tick mark closing the bar — the same role a
 tally stroke plays at the end of a run — and it is the only place a single
 isolated column of accent is allowed.
@@ -68,8 +78,8 @@ A stacked segment in a vertical rail — a chip stood on end. Labeled in black,
 sized by proportional weight rather than by content, and clickable where a rail
 carries navigation.
 
-- **Spaced like chips**: a black gap between neighbours, *and the same gap at
-  both ends*. Without the end gaps the first and last blocks fuse with the
+- **Spaced like chips**: a seam between neighbours, *and a seam at both
+  ends*. Without the end seams the first and last blocks fuse with the
   elbows above and below, and the rail reads as a stem that changes colour
   instead of as a stack of segments.
 - **Coloured by position**, from `palette.ACCENT_SEQUENCE`, so every rail in
@@ -78,15 +88,16 @@ carries navigation.
   sequence and takes its own colour. What marks it is the break in the
   progression, not the particular hue.
 - A rail with **no** blocks is a plain stem: one solid run, continuous with the
-  elbows, and no gaps.
+  elbows, and no seams.
 
 ### chip
 Two kinds, and the difference is what the label sits on.
 
 **Color chip**: a solid segment in its own accent, different from the bar's,
 carrying a dark label. Chips of different accents sit side by side separated by
-combed 1-col black gaps. Each is preceded and followed by a 1-col black gap —
-explicit black cells, not bar fill.
+seams, and each is preceded and followed by one: explicit black cells, not bar
+fill. A color chip may carry no label; a bar of unlabelled color chips is a
+**segmented bar**.
 
 **Label chip**: the bar's own accent color as *text*, cut into black. The chip's
 cells are the LCARS void and the letters are the accent, so the label reads as
@@ -101,7 +112,7 @@ rules:
   reads as part of the corner instead of as the panel's name.
 - Separated from the chip beside it by `[1 black][1 bar-color]` — two columns,
   of which only the one nearer the chip is explicitly black.
-- No gap between it and the pre-cap buffer: the chip is already black, and the
+- No seam between it and the pre-cap buffer: the chip is already black, and the
   2-col buffer follows it directly.
 - At least one column of black padding inside the chip on each side of the
   label, so the letters never touch the bar color.
@@ -115,6 +126,68 @@ bar is narrow.
 
 Text alignment: chips are laid out as a group ending at the bar's cap side;
 generally cell-text labels sit on the bottom row of the 2-row bar.
+
+### seam
+A black cell separating two segments: one column across a bar, one row down a
+rail. Chips, rail blocks, the notch, button columns and bracket frames all part
+their segments with seams. A seam is always canvas black and always whole cells;
+a sub-cell seam cannot be drawn on a character grid (`lcarcat-8qo`). It is not the
+pre-cap buffer, which is bar color.
+
+### half-pill
+A cap at one end only. The flat side always meets something: a spine, a stem or
+another segment. A half-pill standing free is a mistake. Use a pill, or attach it.
+
+### button column
+A vertical stack used as controls or readouts, standing on its own rather than
+forming a frame's rail. Two forms:
+
+- **Blocks**: square, labelled bottom-right.
+- **Half-pills on a spine**: flat against a 1-column spine, capped on the far
+  side, labelled right-aligned before the cap.
+
+Seams, end seams and colour order follow the rail block rules. Block height may
+show a value, as `RailBlock.weight` does. A column that navigates follows the
+navigation-rail rules.
+
+### foot
+Only the last block of a spine or column is rounded, on its outer corner. It ends
+the column the way a cap ends a bar. A column has at most one foot, at the end
+that attaches to nothing.
+
+### wrist
+A bar that drops from 2 rows to 1, aligned to the top, with a seam at the step.
+Past the wrist the bar stays 1 row through to a 1-row cap. A bar has at most one
+wrist, and it only steps down. The label chip stays on the 2-row part.
+
+### bracket frame
+The frame for a single picture. A 1-column stem runs down one side, cut by seams
+into segments of different heights in sequence colours. At each end it turns
+through a *thin elbow* (1-row bar, 1-column stem) into a stub 2–3 columns long
+pointing at the picture. Two brackets, mirrored, face each other across the
+image. The thin elbow keeps the dashboard elbow's ratios (`R_inner = 0.48 ×
+R_outer`, rule 3) at its own size. It is drawn as its own image, never a scaled
+copy. Where a bracket cannot fit, the panel falls back to no chrome rather than a
+squashed bracket.
+
+### sweep
+An S or reverse S: elbow, bar, elbow, carrying one frame's rail into another's.
+It is one continuous shape ending at its two elbows, so it is not a T junction
+(rule 4). It always stays inside one kitty pane (rule 11; the cross-pane
+*double swoop* is impossible). A sweep is drawn after both panels, from where
+their rails and bars actually landed, never from where they were expected to be.
+
+### progress pill
+A capped track in a dim colour holding a capped fill in an accent. The fill moves
+in whole columns. When it is shorter than a cap pair, it shows the cap pair
+alone. It sits alongside the segmented meter (`draw_meter`) and does not replace
+it. The segmented meter stays the default for a one-row reading.
+
+### data cascade
+Columns of right-aligned numbers that change on the redraw tick. Most cells use
+the accent sequence, and a few are lit in the frame colour. A widget draws it,
+never a background layer. Where it is allowed is undecided (`lcarcat-42a`); until
+then, `docs/dashboard.md`'s rule that negative space stays empty holds.
 
 ---
 
@@ -209,7 +282,7 @@ Two things follow, and they are structural, not cosmetic:
 - **A shape cannot be continued from one pane into the next.** Pane A's mirrored
   elbow meeting pane B's elbow over the divider — the *double swoop* — is not
   merely expensive to compute, it is unbuildable in the general case: the two
-  halves are separated by a seam of changing sub-cell width, so they never meet
+  halves are separated by a sliver of changing sub-cell width, so they never meet
   and the joint can never be specified in cells. This is very likely the real
   reason the zsh prompt's split-swoop "never fully drew the right-edge
   stem/fillet". → `docs/zsh-prompt.md`
