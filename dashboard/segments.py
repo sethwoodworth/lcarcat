@@ -473,8 +473,11 @@ def draw_pill(
     one-row pill get a two-row one rather than a squashed shape.
 
     ``label_blocks`` sets the label in pill-height block letters, black on the
-    pill's colour, as an image -- the way bar titles are set. A label that does
-    not fit even abbreviated falls back to one row of cell text.
+    pill's colour, as an image -- the way bar titles are set. Only a label that
+    fits whole is set this way; anything longer falls back to one row of cell
+    text. Bar titles are shortened instead, but the shortening ladder turns a
+    code like ``47-2210`` into ``47-`` -- a different label, with nothing to
+    show it was cut -- and a pill may carry codes.
     """
     rows = max(PILL_ROWS, rows)
     cap_columns = painter.assets.cap_columns(rows)
@@ -492,12 +495,8 @@ def draw_pill(
 
     if label and label_blocks and painter.images_enabled:
         body = Rect(x + cap_columns, y, width - 2 * cap_columns, rows)
-        fitted = labels.fit(
-            label.upper(),
-            lambda text: painter.assets.block_text_columns(text, rows=rows),
-            body.width,
-        )
-        if fitted:
+        fitted = label.upper()
+        if painter.assets.block_text_columns(fitted, rows=rows) <= body.width:
             asset = painter.assets.block_text(fitted, color,
                                               label_color or CANVAS, rows=rows)
             if align == "left":
