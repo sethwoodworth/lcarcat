@@ -13,6 +13,8 @@ from .github import PullRequestWidget
 from .jira import JiraWidget
 from .framed_image import FramedImageWidget
 from .orrery import MoonWidget, OrreryWidget, SkyWidget
+from .pill_cluster import PillClusterWidget
+from .placeholder import PlaceholderWidget
 from .sol import SolWidget
 from .stardate import StardateWidget
 from .telemetry import TelemetryWidget
@@ -25,6 +27,7 @@ REGISTRY: Dict[str, Callable[[], Widget]] = {
     "orrery": OrreryWidget,
     "sky": SkyWidget,
     "moon": MoonWidget,
+    "pill-cluster": PillClusterWidget,
     "sol": SolWidget,
     "stardate": StardateWidget,
     "telemetry": TelemetryWidget,
@@ -45,7 +48,7 @@ def names() -> List[str]:
 
 __all__ = [
     "FramedImageWidget", "JiraWidget", "MoonWidget",
-    "OrreryWidget", "SolWidget",
+    "OrreryWidget", "PillClusterWidget", "PlaceholderWidget", "SolWidget",
     "PullRequestWidget",
     "SkyWidget", "StardateWidget", "TelemetryWidget", "Widget", "WidgetChrome",
     "REGISTRY", "build", "names",

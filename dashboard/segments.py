@@ -456,6 +456,7 @@ def draw_pill(
     align: str = "center",
     label_row_offset: Optional[int] = None,
     action: Optional[Handler] = None,
+    label_blocks: bool = False,
 ) -> int:
     """A segment capped at BOTH ends. Returns the column after it.
 
@@ -470,6 +471,10 @@ def draw_pill(
 
     ``rows`` is clamped to :data:`PILL_ROWS` at the bottom. Callers asking for a
     one-row pill get a two-row one rather than a squashed shape.
+
+    ``label_blocks`` sets the label in pill-height block letters, black on the
+    pill's colour, as an image -- the way bar titles are set. A label that does
+    not fit even abbreviated falls back to one row of cell text.
     """
     rows = max(PILL_ROWS, rows)
     cap_columns = painter.assets.cap_columns(rows)
@@ -484,6 +489,26 @@ def draw_pill(
         right_end=End.CAP,
     ).draw(painter)
     painter.claim(Rect(x, y, width, rows), action, label)
+
+    if label and label_blocks and painter.images_enabled:
+        body = Rect(x + cap_columns, y, width - 2 * cap_columns, rows)
+        fitted = labels.fit(
+            label.upper(),
+            lambda text: painter.assets.block_text_columns(text, rows=rows),
+            body.width,
+        )
+        if fitted:
+            asset = painter.assets.block_text(fitted, color,
+                                              label_color or CANVAS, rows=rows)
+            if align == "left":
+                start = body.x
+            elif align == "right":
+                start = body.right - asset.columns
+            else:
+                start = body.x + (body.width - asset.columns) // 2
+            painter.canvas.place_image(start, y, painter.register(asset),
+                                       asset.columns, asset.rows)
+            return x + width
 
     if label:
         body = Rect(x + cap_columns, y, width - 2 * cap_columns, rows)
@@ -529,6 +554,63 @@ def draw_pill_stack(
         y += stride
         drawn += 1
     return max(0, y - rect.y - gap) if drawn else 0
+
+
+@dataclass(frozen=True)
+class Pill:
+    """One pill in a grid: what it says, and optionally what clicking it does.
+
+    ``color`` defaults to ``palette.ACCENT_SEQUENCE`` by position, as rail
+    blocks do, so a grid that names no colours still runs the progression.
+    """
+
+    label: str
+    color: Optional[Color] = None
+    action: Optional[Handler] = None
+
+
+def draw_pill_grid(
+    painter: Painter,
+    rect: Rect,
+    pills: Sequence[Pill],
+    columns: int,
+    rows: int = PILL_ROWS,
+    column_gap: int = 1,
+    row_gap: int = PILL_GAP,
+    align: str = "center",
+    label_blocks: bool = False,
+) -> int:
+    """Lay pills out in a grid of ``columns`` equal-width columns. Returns the
+    number of pills drawn.
+
+    A cluster of free-standing pills, capped at both ends and attached to
+    nothing, with black between the columns and a blank row between the rows.
+    The grid fills ``rect`` row by row and stops at the first row that would
+    not fit whole -- the same rule as :func:`draw_pill_stack`, for the same
+    reason. Columns share the width equally; the remainder is left blank at
+    the right rather than making one column wider, because pills of visibly
+    different widths read as a ranking.
+
+    A pill with an ``action`` claims its rectangle, so the grid doubles as a
+    set of buttons.
+    """
+    if columns < 1 or not rect:
+        return 0
+    width = (rect.width - (columns - 1) * column_gap) // columns
+    if width < 2 * painter.assets.cap_columns(rows) + 1:
+        return 0
+    drawn = 0
+    for index, pill in enumerate(pills):
+        row, column = divmod(index, columns)
+        y = rect.y + row * (rows + row_gap)
+        if y + rows > rect.bottom:
+            break
+        x = rect.x + column * (width + column_gap)
+        draw_pill(painter, x, y, width, pill.color or accent(index), rows=rows,
+                  label=pill.label, align=align, action=pill.action,
+                  label_blocks=label_blocks)
+        drawn += 1
+    return drawn
 
 
 def draw_stem(

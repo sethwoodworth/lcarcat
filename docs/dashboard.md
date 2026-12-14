@@ -230,6 +230,7 @@ failing `refresh` marks that widget, and only that widget, offline.
 | `sky` | where each body is from the ground, and whether it is up |
 | `moon` | NASA's hourly Dial-A-Moon frame, with libration and eclipse data |
 | `sol` | SDO's latest solar disc (AIA 304Å + PFSS field lines by default) with NOAA space weather |
+| `pill-cluster` | a grid of free-standing pills that light when clicked; placeholder labels |
 | `stardate` | local time in block digits, date, stardate |
 | `telemetry` | load, memory, disk, battery as LCARS meters |
 
@@ -247,7 +248,7 @@ competes with the chrome that is supposed to carry the design.
 | `operations` | work only, holodeck-panel style — Jira as a three-column catalogue, PRs as capped pills |
 | `astrometrics` | *(default)* facing frames — large orrery left with a right-facing elbow, moon and sun right |
 | `stellar-cartography` | the sky alone — full-height orrery, sky readout, moon, clock; no work panes |
-| `viewscreen` | *(temporarily)* a bench for the bracket frames — the moon between upright brackets, and between lying brackets |
+| `viewscreen` | *(temporarily)* a shape bench in quarters — the moon between upright brackets, the moon between lying brackets, a 4×4 pill cluster, and a placeholder for the data cascade |
 
 A layout is the only place that decides which widgets exist, where they go, and
 what color their chrome is. Adding a fifth layout means adding a class; it does

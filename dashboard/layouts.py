@@ -22,7 +22,8 @@ from .palette import (GOLD, LILAC, ORANGE, PERIWINKLE, SAGE, SKY, Color,
 from .interaction import Handler, on_click
 from .segments import (Chip, LyingSeam, Painter, Panel, PanelStyle, RailBlock,
                        UprightSeam)
-from .widgets import (JiraWidget, MoonWidget, OrreryWidget,
+from .widgets import (JiraWidget, MoonWidget, OrreryWidget, PillClusterWidget,
+                      PlaceholderWidget,
                       PullRequestWidget, SkyWidget, SolWidget, StardateWidget,
                       TelemetryWidget, Widget)
 
@@ -401,20 +402,26 @@ class ViewscreenLayout(Layout):
     Two moons, one in each orientation of the frame: upright brackets down the
     sides on the left, lying brackets above and below on the right. The moon is
     placeholder content -- it is here because it is a picture, which is what a
-    bracket frame is for.
+    bracket frame is for. Beneath them, in quarters: a 4x4 cluster of free
+    pills (B2, lcarcat-2cc.9.1), unframed because free pills attach to
+    nothing, and a placeholder holding the data cascade's quarter (G1,
+    lcarcat-42a) until it is built.
     """
 
     name = "viewscreen"
     display_name = "VIEWSCREEN"
     rail_name = "SCREEN"
-    description = "Bracket frames: the moon between upright and lying brackets"
+    description = "Shape bench in quarters: framed moons, pill cluster, cascade"
     frame_color = PERIWINKLE
 
     def __init__(self) -> None:
         super().__init__()
         self.upright_moon = MoonWidget()
         self.lying_moon = MoonWidget()
-        self.widgets = [self.upright_moon, self.lying_moon]
+        self.pills = PillClusterWidget(columns=4)
+        self.cascade = PlaceholderWidget("data cascade", "lcarcat-42a")
+        self.widgets = [self.upright_moon, self.lying_moon, self.pills,
+                        self.cascade]
 
     def decorative_rail_blocks(self) -> Sequence[RailBlock]:
         return (
@@ -424,8 +431,12 @@ class ViewscreenLayout(Layout):
         )
 
     def place(self, content: Rect) -> List[Placement]:
-        upright_rect, lying_rect = content.split_horizontal(0.5, 0.5)
+        upper, lower = content.split_vertical(0.5, 0.5)
+        upright_rect, lying_rect = upper.split_horizontal(0.5, 0.5)
+        pill_rect, cascade_rect = lower.split_horizontal(0.5, 0.5)
         return [
+            Placement(self.pills, pill_rect, style=PanelStyle.PLAIN),
+            Placement(self.cascade, cascade_rect, style=PanelStyle.PLAIN),
             Placement(self.upright_moon, upright_rect,
                       style=PanelStyle.BRACKET_FRAME_UPRIGHT, color=ORANGE,
                       seam=UprightSeam.LOWER_ONE_EIGHTH),
