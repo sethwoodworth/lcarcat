@@ -123,6 +123,9 @@ columns precede every cap.
 | `draw_meter` | a segmented LCARS bar meter | cells |
 | `draw_sparkline` | one row of block glyphs tracking a series | cells |
 | `draw_pill` | a segment capped at both ends; optionally a button | cells + 2 images |
+| `draw_pill_grid` | free-standing `Pill`s in equal-width columns, filled row by row; each may carry a click action | cells + 2 images per pill |
+| `draw_bracket` | a thin bracket: a segmented stem turning inward through an elbow at each end | cells + 2 images |
+| `draw_lying_bracket` | the same bracket on its side, stubs pointing down (top) or up (bottom) | cells + 2 images |
 
 Chip gaps follow `docs/lcars-design.md`: a colored chip carries a black column
 on **both** sides, a label chip takes the cap side with `[1 black][1 bar]`
@@ -130,6 +133,23 @@ before it and nothing after, and two bar-color columns always precede a cap.
 `chips_width` and `draw_chips` share that arithmetic, so the size a group
 reserves and the size it draws cannot drift apart. Chips are given in reading
 order, left to right, and the group is right-aligned as a whole.
+
+**Glyph seams.** A bracket's stem segments touch, and an optional seam glyph
+marks each boundary and each end against the elbows. The choices are enums, so
+a layout picks a glyph by name and a stray character is rejected:
+`UprightSeam` (U+2580–U+2588) for `draw_bracket`, `LyingSeam` (U+2588–U+2590)
+for `draw_lying_bracket`. The rules for which side of a boundary each glyph
+goes on, and why only block elements work, are in `docs/lcars-design.md` under
+"seam". `draw_rail` takes the same glyph internally when its blocks butt
+together with `gap=0`. A seam needs a matching mirror glyph to be drawn against
+the elbows. Only ▁ ▔ ▄ ▀ ▏ ▕ ▌ ▐ █ have one. The others leave the elbow ends
+unseamed: ▂ ▃ ▅ ▆ ▇ across an upright stem, ▉ ▊ ▋ ▍ ▎ across a lying one.
+
+**Pill grids.** Columns share the width equally, and any remainder is left
+blank at the right, so no pill is wider than its neighbours. A row that would
+not fit whole is dropped, as in `draw_pill_stack`. Rows are separated by one
+blank row. A glyph seam cannot replace that row: it stops at the caps, and
+touching caps make the pills read as joined.
 
 ## The key travels with the plot
 
@@ -182,6 +202,25 @@ cell text.
 **Turning it off.** `LCARCAT_BLOCK_TITLES=0` renders every title as cell text —
 which is also what a terminal without the graphics protocol would show.
 
+**Pill labels.** `draw_pill(label_blocks=True)` and `draw_pill_grid` set a
+pill's label the same way: black letters on the pill's colour, as tall as the
+pill. `PillClusterWidget` turns this on. A pill needs this many columns:
+
+```
+AssetLibrary.block_text_columns(label, rows) + 2 × AssetLibrary.cap_columns(rows)
+```
+
+A grid needs that for every column, plus its column gaps. Both terms are
+measured in cells, so a label's column count changes with the font size:
+a smaller font gives a narrower cell, and a label then needs more columns.
+Measure; do not assume a label length.
+
+- **Too long.** A label that does not fit whole falls back to one row of cell
+  text, which marks a cut with an ellipsis.
+- **Not shortened.** Unlike a title, a pill label is never run through the
+  shortening ladder. The ladder turns `47-2210` into `47-` and `4722` into
+  `472`: a different label, with nothing to show it was cut.
+
 `Panel` is the unit a widget actually meets. It paints the chrome and hands back
 the rectangle to draw inside, so no widget computes a chrome offset. Styles:
 
@@ -189,6 +228,15 @@ the rectangle to draw inside, so no widget computes a chrome offset. Styles:
   opening to the right, which is the classic LCARS pane and has no T junctions.
 - `HEADER` — a header bar only, for panes too short to carry a rail.
 - `PLAIN` — no chrome; the widget owns every cell.
+- `BRACKET_FRAME_UPRIGHT` — a mirrored pair of `draw_bracket`s down the left and
+  right edges, the widget between them. No title bar. Takes the panel's `seam`
+  (an `UprightSeam`) and uses `rail_blocks` for the segments, or the gallery's
+  proportions if there are none.
+- `BRACKET_FRAME_LYING` — the same on its side: `draw_lying_bracket`s along the
+  top and bottom, with a `LyingSeam`.
+
+The bracket frames fall back to no chrome when the rect is too small to hold
+them, rather than squash the brackets.
 
 **The outer frame is a `Panel` too.** There is no separate frame concept — the
 screen is a panel whose content area contains more panels. That is what keeps the
@@ -388,6 +436,35 @@ squares the corner.
 > rather than touching `~/.config`. See `docs/kitty-tab-bar.md`.
 
 ---
+
+## Iterating on a shape
+
+`dashboard/tools/live_preview.py` runs a demo, or the dashboard itself, and
+restarts it whenever a `.py` file under `dashboard/` or `generate/` is saved:
+
+```
+uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
+    dashboard.tools.pill_grid_demo
+uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
+    dashboard.app --layout viewscreen
+```
+
+- **How it restarts.** It interrupts the running copy, which leaves the
+  alternate screen cleanly, and starts a fresh one with `--hold`. Any module
+  that accepts `--hold` and exits cleanly on Ctrl-C works.
+- **When the code breaks.** A crash leaves its traceback on screen until the
+  next save.
+- **What a restart loses.** State, such as which pills are lit.
+- **The usual setup.** Run it in a kitty split beside the editor or agent.
+
+The demos are `dashboard/tools/*_demo.py`:
+
+- **`bracket_frame_demo`** shows every seam option. With `--view frames`, it
+  shows one chosen pair around the moon.
+- **`pill_grid_demo`** takes clicks.
+- **`frame_styles_demo` and `panel_split_demo`** predate the live preview.
+
+The `viewscreen` layout is a temporary bench for the newer shapes.
 
 ## Testing
 

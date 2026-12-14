@@ -119,6 +119,9 @@ corner-top-left-9999ff-background000000-3x2cells-19x38pixels.png
 | Work on the LCARS dashboard, or reuse its segment library | [`docs/dashboard.md`](dashboard.md) |
 | Put a title, chip or rail block in a bar | [`docs/lcars-design.md`](lcars-design.md) for the rules, [`docs/dashboard.md`](dashboard.md) for the drawing |
 | Make something clickable, or read the mouse | [`docs/dashboard.md`](dashboard.md) — "Interaction" |
+| Live-reload a demo or layout in a kitty split while iterating on a shape | [`docs/dashboard.md`](dashboard.md#iterating-on-a-shape) — `dashboard/tools/live_preview.py` |
+| Separate segments with a seam: a whole black cell, or a block-element glyph | [`docs/lcars-design.md`](lcars-design.md#seam) for the rules, [`docs/dashboard.md`](dashboard.md) — "Glyph seams" for the code |
+| Screenshot the user's own kitty rather than the headless harness | [`docs/test-harness.md`](test-harness.md) — "Photographing the user's own kitty instead": check focus first |
 | Change the kitty tab bar | [`docs/dashboard.md`](dashboard.md) — "The tab bar"; [`docs/kitty-tab-bar.md`](kitty-tab-bar.md) for kitty's limits there (no images), reloading, and testing |
 | Work on kitty-lcars, the patched kitty (images on the tab bar, single reload) | [`docs/kitty-tab-bar.md`](kitty-tab-bar.md#kitty-lcars-the-patched-build) — "kitty-lcars: the patched build" |
 | Sync beads between machines, or set up `bd` on a new one | [`docs/beads-sync.md`](beads-sync.md) — `bd dolt pull` / `bd dolt push`; no JSONL export |

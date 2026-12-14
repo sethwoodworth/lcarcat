@@ -33,10 +33,10 @@ LCARS chrome is split into two kinds of pieces:
 | elbow | Rounded outer corner + inner fillet, 3 rows (bar 2 + stem 1) | PNG |
 | stem | 1-cell-wide vertical drop from the elbow | Terminal cells |
 | cap | Right half-round end cap | PNG |
-| pill | Segment capped on both ends (dashboard: `draw_pill`, `draw_pill_stack`; not in zsh) | Cells + 2 caps |
+| pill | Segment capped on both ends (dashboard: `draw_pill`, `draw_pill_stack`, `draw_pill_grid`; not in zsh) | Cells + 2 caps |
 | half-pill | Segment flat on one side and capped on the other | Cells + 1 cap |
 | chip | Labeled segment in a bar: a *color* chip or a *label* chip | Terminal cells |
-| seam | Black cell separating two segments: 1 column across a bar, 1 row down a rail | Terminal cells |
+| seam | Black separation between two segments: a whole black cell, or a black block-element glyph drawn on a segment's own colour | Terminal cells, or block-element glyphs |
 | notch | One-column accent stripe standing before a cap | Terminal cells |
 | pre-cap buffer | The 2 bar-color cells immediately before a cap (bar color, never a seam) | Terminal cells |
 | bracket frame | Stem cut into segments by seams, ending in a thin elbow and inward stub at both ends; used in mirrored pairs | Elbow PNGs + cells |
@@ -128,11 +128,39 @@ Text alignment: chips are laid out as a group ending at the bar's cap side;
 generally cell-text labels sit on the bottom row of the 2-row bar.
 
 ### seam
-A black cell separating two segments: one column across a bar, one row down a
-rail. Chips, rail blocks, the notch, button columns and bracket frames all part
-their segments with seams. A seam is always canvas black and always whole cells;
-a sub-cell seam cannot be drawn on a character grid (`lcarcat-8qo`). It is not the
-pre-cap buffer, which is bar color.
+The black that separates two segments. It is not the pre-cap buffer, which is
+bar color. A seam comes in two forms:
+
+- **Cell seam**: one whole black cell, a column across a bar or a row down a
+  rail. Chips, rail blocks, the notch and button columns part their segments
+  this way.
+- **Glyph seam**: a black block-element glyph drawn on a segment's own colour,
+  so the seam is thinner than a cell. Bracket stems use these today, upright and
+  lying. Nothing rules them out for bars, rails or chips; nobody has tried them
+  there yet.
+
+A glyph seam relies on three facts:
+
+- **kitty draws block elements itself.** It does not take them from the font,
+  so the black band meets both cell edges exactly, with no side bearings.
+- **Only block elements work.** Their ink hugs a cell edge, so the black can sit
+  on the boundary. Box-drawing lines (─ ━ ═) sit mid-cell and cut through a
+  segment instead of separating two. They were tried and rejected (`lcarcat-13d`).
+- **The glyph goes on whichever side of the boundary puts its ink on the
+  boundary.** A lower or right block goes in the last cell of the earlier
+  segment. An upper or left block goes in the first cell of the later one.
+
+The usable sets are U+2580–U+2588 across an upright stem and U+2588–U+2590
+across a lying one. In code they are `UprightSeam` and `LyingSeam` in
+`dashboard/segments.py`. Which one looks right is a matter of taste, so it is an
+option rather than a rule (`lcarcat-bsc.1`). `lcarcat-8qo`, which closed
+sub-cell gaps as impossible, predates this. Its conclusion holds only for whole
+cells.
+
+**A glyph seam cannot cross an image.** It stops at a cap or an elbow. That is
+why stacked pills keep a whole blank row: with the rows touching and a glyph
+seam along each body, the round caps of neighbouring pills met, and the pills
+read as joined (`lcarcat-2cc.9.1`).
 
 ### half-pill
 A cap at one end only. The flat side always meets something: a spine, a stem or
@@ -161,14 +189,23 @@ Past the wrist the bar stays 1 row through to a 1-row cap. A bar has at most one
 wrist, and it only steps down. The label chip stays on the 2-row part.
 
 ### bracket frame
-The frame for a single picture. A 1-column stem runs down one side, cut by seams
-into segments of different heights in sequence colours. At each end it turns
-through a *thin elbow* (1-row bar, 1-column stem) into a stub 2–3 columns long
-pointing at the picture. Two brackets, mirrored, face each other across the
-image. The thin elbow keeps the dashboard elbow's ratios (`R_inner = 0.48 ×
+The frame for a single picture. A stem runs down one side, made of segments of
+different heights in sequence colours. At each end it turns through a *thin
+elbow* (a 1-row stub) into a stub that points at the picture. Two brackets,
+mirrored, face each other across the image, carrying the same segments in the
+same order. The thin elbow keeps the dashboard elbow's ratios (`R_inner = 0.48 ×
 R_outer`, rule 3) at its own size. It is drawn as its own image, never a scaled
 copy. Where a bracket cannot fit, the panel falls back to no chrome rather than a
 squashed bracket.
+
+- **Stem width.** The stem is 1 or 2 columns. On a cell about twice as tall as
+  it is wide, a 2-column stem comes out nearly as thick in pixels as the 1-row
+  stub; a 1-column stem looks spindly beside it. 2 is the default.
+- **Segments touch.** They meet the elbows and each other with no black cell
+  between them. A glyph seam, if one is chosen, marks each boundary instead.
+- **Lying form.** The same shape on its side: a bracket above the picture with
+  its stubs pointing down, and a mirrored one below pointing up. It uses the
+  same elbow images.
 
 ### sweep
 An S or reverse S: elbow, bar, elbow, carrying one frame's rail into another's.
@@ -303,6 +340,20 @@ cannot work in kitty.**
 The same lattice fact breaks the pixel→cell test tools on split captures; the
 tooling half of it is in
 [`docs/test-tools.md`](test-tools.md#the-one-lattice-assumption--kitty-splits-break-it).
+
+### 12. Shapes stay on the cell grid
+Every edge of a shape lands on a cell boundary. An image fills its cell box
+exactly, as kitty requires, and the shape drawn inside it fills it too: an
+elbow's arm is whole rows or columns thick, never a band drawn thinner inside a
+taller cell. Thinner-than-a-cell detail comes only from glyphs kitty draws to
+the cell edge, the glyph seams above.
+
+Tried and rejected (`lcarcat-13d`): drawing a bracket's stub at the stem's pixel
+width inside a full-height row. It looked balanced, but it took the shape off
+the grid the rest of the frame is on. It also exposed how fragile that is: the
+generator scaled the drawing to the image size, which stretched the thin band
+back out by a third. A 2-column stem against a 1-row stub gets the balance on
+whole cells instead.
 
 ---
 

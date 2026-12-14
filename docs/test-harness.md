@@ -36,6 +36,27 @@ Each renderer is perfectly repeatable, so a capture can be compared byte for byt
 
 **Inspecting a live session.** The headless output has no window to look at. `LCARCAT_KEEP_ALIVE=1` (or `test/run_all.sh --keep-alive`) leaves it up, and you drive it from a terminal: `kitty @ --to unix:/tmp/lcarcat-test.sock get-text` for the screen as text, `ls` for windows, `send-text` to type. For a picture: `WAYLAND_DISPLAY=$(sed -n 2p /tmp/lcarcat-test.sock.sway) grim out.png`. Stop it with `test/screenshot_harness.sh teardown`.
 
+**Photographing the user's own kitty instead.** Sometimes the thing to look at
+is a split of the kitty the user is already watching: a live preview
+(`docs/dashboard.md`, "Iterating on a shape"). That is the user's desktop, not
+the harness's headless one, and on the Linux machine the desktop is KDE Plasma.
+Three facts, learned 2026-12-12:
+
+- **`grim` does not work there.** It fails with "compositor doesn't support
+  wlr-screencopy-unstable-v1". That protocol belongs to wlroots compositors such
+  as sway, not KDE.
+- **Use spectacle.** `spectacle -b -n -a -o out.png` captures the *active
+  window* in the background, with no notification.
+- **Check focus first.** The active window is whatever has focus at that
+  moment. If the user has switched to a browser, that is what gets captured,
+  and a picture of their browsing is not something to take. Check first:
+  `kitty @ ls` gives `is_focused` for each OS window. If kitty is not focused,
+  skip the picture. Read the screen as text with `kitty @ get-text` instead, or
+  ask.
+
+None of this is a gate. For anything that has to pass or fail, use the headless
+harness above.
+
 ---
 
 ## test/screenshot_harness.sh
