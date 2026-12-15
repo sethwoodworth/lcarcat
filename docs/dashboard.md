@@ -494,8 +494,8 @@ dashboard/run.sh --bench frames     # one page
   same way without input, so live preview and captures still show where the
   page sits, but nothing can be clicked.
 - **Fixture data only.** No page touches the network, so the bench starts at
-  once and draws the same frame every run. That is what lets captures at 80x24,
-  120x40 and 181x57 be compared from one run to the next.
+  once and draws the same frame every run. That is what lets captures at the
+  target sizes be compared from one run to the next.
 - **Planned pages.** `planned(...)` registers a placeholder that names the
   bead that will build the page, so a page can appear on the index before it
   exists. Every page is built today.
@@ -522,7 +522,8 @@ dashboard/run.sh --bench frames     # one page
 | `states` | the work-items pane four ways: LIVE, STALE (`CACHED-3H`), DOWN (`OFFLINE`), NEW (`ACQUIRING`). Short titles, because a title wins its bar over chips | |
 
 A right-hand variant is drawn only when it gets its chrome plus four rows, so at
-80x24 a page shows the large form and its small copy, and at 181x57 all of them.
+120x40 a page shows the large form and some of the others, and at 181x57 all of
+them.
 The pages are `WidgetPage` subclasses in `dashboard/bench/widget_pages.py`: a
 sample name and a list of `Variant`s (title, constructor options, panel style,
 facing, colour, seam). A widget that gains a new form in a layout should gain a
@@ -609,6 +610,13 @@ pages now (see "The bench"):
 | `panel_split_demo [--guides]` | `--bench joins` (GUIDES chip) |
 
 ## Testing
+
+**Target sizes: 120x40 and 181x57.** 181x57 is Seth's kitty fullscreen at his
+font (19x38-pixel cells); 120x40 stands for a smaller window or split. Visual
+checks of layouts and bench pages capture at these two sizes. 80x24 was dropped
+on 2026-12-15 (Seth): the whole dashboard is never drawn that small, so a layout
+that looks poor there is not a defect. The unit tests still build every layout
+at small sizes, down to 45x18, but only to catch crashes.
 
 | Question | Run |
 |----------|-----|

@@ -1118,7 +1118,7 @@ class CacheFirstStartupTest(unittest.TestCase):
 class BenchTest(unittest.TestCase):
     """The bench: its own registry, navigation and index (lcarcat-nx5.1)."""
 
-    def test_every_page_composes_at_the_bench_sizes(self):
+    def test_every_page_composes_at_the_target_sizes(self):
         import io
         import os
 
@@ -1126,7 +1126,8 @@ class BenchTest(unittest.TestCase):
         from dashboard.app import Dashboard
         from dashboard.assets import CellSize
 
-        for columns, rows in ((80, 24), (120, 40), (181, 57)):
+        # The target sizes (docs/dashboard.md, "Testing"); 80x24 was dropped.
+        for columns, rows in ((120, 40), (181, 57)):
             os.environ["COLUMNS"], os.environ["LINES"] = str(columns), str(rows)
             for name in bench.names():
                 page = bench.build(name)
@@ -1255,7 +1256,7 @@ class BenchTest(unittest.TestCase):
 
         page = bench.build("jira")
         self.assertEqual(len(page.place(Rect(0, 0, 70, 18))), 2)
-        self.assertEqual(len(page.place(Rect(0, 0, 160, 48))), 4)
+        self.assertEqual(len(page.place(Rect(0, 0, 160, 48))), 4)  # 181x57
 
     def test_pill_cluster_without_on_select_still_toggles(self):
         from dashboard.widgets import PillClusterWidget

@@ -7,7 +7,8 @@ is the data and the navigation:
 
 * **Fixture data only.** No page touches the network, so the bench starts at
   once and draws the same thing every run. That is what makes visual-inspector
-  captures at 80x24, 120x40 and 181x57 comparable from one run to the next.
+  captures at the target sizes, 120x40 and 181x57, comparable from one run to
+  the next.
 * **Its own navigation.** The rail lists the index and the pages of the
   current page's group, not the dashboard's layouts. The index itself is a pill
   cluster, one pill per page, in two groups: SHAPES and WIDGETS.
