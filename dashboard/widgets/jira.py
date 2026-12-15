@@ -79,12 +79,21 @@ class JiraWidget(Widget):
             if blocked:
                 chips.append(Chip("%02d-BLOCKED" % blocked, RED_ALERT, ChipStyle.COLOR))
             chips.append(Chip("%02d" % len(queue.items), style=ChipStyle.COLOR))
-            if not queue.live and queue.cached is not None:
-                chips.insert(0, Chip("CACHED-%s" % queue.cached.age_label(),
-                                     SKY, ChipStyle.COLOR))
-            elif not queue.live:
-                chips.insert(0, Chip("NO-SOURCE", RED_ALERT, ChipStyle.COLOR))
         return WidgetChrome(title=self.title, color=self.color, chips=tuple(chips))
+
+    def status_chips(self) -> List[Chip]:
+        """Where the data came from, with the base OFFLINE/ACQUIRING chips.
+
+        Status, not chrome, so the panel keeps it when the header is too
+        narrow for every chip -- see Placement.draw.
+        """
+        chips = super().status_chips()
+        queue = self.queue
+        if queue is not None and not queue.live:
+            chips.append(Chip("CACHED-%s" % queue.cached.age_label(), SKY,
+                              ChipStyle.COLOR) if queue.cached is not None
+                         else Chip("NO-SOURCE", RED_ALERT, ChipStyle.COLOR))
+        return chips
 
     def render_columnar(self, painter: Painter, rect: Rect,
                         items: List[jira.WorkItem]) -> None:

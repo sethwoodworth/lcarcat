@@ -15,7 +15,7 @@ from __future__ import annotations
 import threading
 import time
 from dataclasses import dataclass, field
-from typing import List, Optional, Sequence
+from typing import List, Optional, Sequence, TypeVar
 
 from ..geometry import Rect
 from ..palette import Color, PERIWINKLE
@@ -35,6 +35,9 @@ class WidgetChrome:
     color: Color = PERIWINKLE
     chips: Sequence[Chip] = field(default_factory=tuple)
     rail_blocks: Sequence[RailBlock] = field(default_factory=tuple)
+
+
+W = TypeVar("W", bound="Widget")
 
 
 class Widget:
@@ -60,6 +63,8 @@ class Widget:
         #: Whether anything has been shown yet: a cache primed it, or a refresh
         #: finished. Until then the pane is acquiring rather than empty.
         self._has_data = False
+        #: Set by :meth:`freeze`: the data is fixed, never primed or refreshed.
+        self._frozen = False
 
     # -- data -------------------------------------------------------------
 
@@ -76,8 +81,28 @@ class Widget:
         """
         return False
 
+    def freeze(self: "W") -> "W":
+        """Keep whatever data the widget holds now, and never refresh again.
+
+        For fixtures: a widget built with known data (the bench) must not
+        replace it with a live fetch a frame later. Returns the widget, so a
+        builder can end with ``return widget.freeze()``.
+        """
+        self.refresh_interval = None
+        self.refresh_in_background = False
+        self._last_refresh = 1.0
+        self._has_data = True
+        self._frozen = True
+        return self
+
     def prime_from_cache(self) -> None:
-        """Run :meth:`prime`, swallowing failures: a bad cache is no cache."""
+        """Run :meth:`prime`, swallowing failures: a bad cache is no cache.
+
+        A frozen widget is not primed: its fixture is the data, and the real
+        cache must not replace it.
+        """
+        if self._frozen:
+            return
         try:
             if self.prime():
                 self._has_data = True
@@ -91,6 +116,10 @@ class Widget:
         unreachable data source should mark its own pane stale, not take down a
         screen of panes that are all fine.
         """
+        if self._frozen:
+            # Checked first, not left to the timestamps: a forced refresh
+            # (Dashboard.refresh(force=True), the R key) zeroes those.
+            return False
         now = time.time() if now is None else now
         if self._last_refresh and self.refresh_interval is None:
             return False

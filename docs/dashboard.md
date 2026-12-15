@@ -291,8 +291,12 @@ on background threads and replace that data in a later frame.
 
 A pane with nothing cached shows `ACQUIRING` in its header until its first
 refresh lands; a failed refresh shows `OFFLINE`. Both come from
-`Widget.status_chips()`, which `Placement` puts ahead of the widget's own chips,
-so a widget gets them without asking.
+`Widget.status_chips()`, as do Jira's and the pull requests' `CACHED-3H` and
+`NO-SOURCE`. `Placement` puts status chips at the **cap end** of the header's
+chip group: a header too narrow for every chip drops them from the elbow end,
+and the state of the data is the last thing a pane should lose. A widget's
+other chips come from `chrome()`; anything that says whether the data can be
+trusted belongs in `status_chips()`.
 
 Only renders with no later frame wait for the fetches: `--once`, `--hold` and
 `--frames`, which is what the captures use. For the same reason `render` never
@@ -492,8 +496,9 @@ dashboard/run.sh --bench frames     # one page
 - **Fixture data only.** No page touches the network, so the bench starts at
   once and draws the same frame every run. That is what lets captures at 80x24,
   120x40 and 181x57 be compared from one run to the next.
-- **Planned pages** are placeholders naming the bead that will build them, so
-  the index shows the whole bench from the start.
+- **Planned pages.** `planned(...)` registers a placeholder that names the
+  bead that will build the page, so a page can appear on the index before it
+  exists. Every page is built today.
 
 | Shape page | Shows |
 |------------|-------|
@@ -503,6 +508,49 @@ dashboard/run.sh --bench frames     # one page
 | `joins` | the orrery and its key in one panel (GUIDES chip checks the centring); places held for E1 sweep and C3 wrist |
 | `data` | the quantized meter at five fills, a sparkline; places held for F1, C2, G1 |
 | `type` | block-letter and one-row bar titles, chips, rail labels, the `labels.ladder` short forms |
+
+| Widget page | Large (left) | Down the right: the same small, then |
+|-------------|--------------|----------------------------------------|
+| `orrery` | SOL SYSTEM | facing right; inner planets only |
+| `sky` | SKY | visible only; with minor planets (BODIES) |
+| `moon` | LUNA | between upright brackets; stacked |
+| `sol` | SOL | stacked |
+| `jira` | WORK ITEMS | columnar catalogue (operations); under a header (viewscreen) |
+| `pull-requests` | PULL REQUESTS | right-facing pills (operations); under a header |
+| `stardate` | viewscreen-size digits | standard size |
+| `telemetry` | TELEMETRY | — |
+| `states` | the work-items pane four ways: LIVE, STALE (`CACHED-3H`), DOWN (`OFFLINE`), NEW (`ACQUIRING`). Short titles, because a title wins its bar over chips | |
+
+A right-hand variant is drawn only when it gets its chrome plus four rows, so at
+80x24 a page shows the large form and its small copy, and at 181x57 all of them.
+The pages are `WidgetPage` subclasses in `dashboard/bench/widget_pages.py`: a
+sample name and a list of `Variant`s (title, constructor options, panel style,
+facing, colour, seam). A widget that gains a new form in a layout should gain a
+`Variant` here.
+
+### Widget fixtures
+
+`dashboard/bench/samples.py` builds every dashboard widget on fixture data:
+`samples.build("jira", columnar=True)`. Options go to the widget's
+constructor. The data lives in `dashboard/bench/fixtures/`:
+
+| Fixture | Chosen to show |
+|---------|----------------|
+| `jira.json` | invented items: in progress, blocked, in review, an epic, backlog, and one summary too long for any pane |
+| `pull-requests.json` | invented PRs: approved, changes requested with failing checks, a draft, a pending build, one long title |
+| `dialamoon.json`, `moon.jpg` | a real Dial-A-Moon frame and its data (NASA, public domain), 2026-12-15 20:00 UTC |
+| `solar-conditions.json`, `sun.jpg` | a real NOAA payload and SDO frame (public domain), shrunk to 512 px. The frame is the discontinued `0304pfss` product; refresh it with lcarcat-3e2 |
+| (computed) | orrery, sky and moon at the moon frame's moment, from Greenwich, so the three agree |
+| (in code) | stardate at 23:58:47 for its wide digits; telemetry with one low meter, one near full, no battery |
+
+Two widget hooks make this work, and neither knows about the bench:
+
+- **`Widget.freeze()`** keeps the data a widget holds and stops it changing:
+  no refresh, and no cache priming either. Without that, the dashboard's
+  start-up `prime()` would load the real Jira cache over the fixture.
+- **`fixed_julian_day`** on the orrery, sky and moon computes for that moment
+  instead of now. Those widgets are not frozen: they still compute once, in the
+  background, and the fixed moment and place make the answer the same each run.
 
 Shape pages are built from `dashboard/bench/parts.py`: `TextPart`, `ImagePart`
 (defaults to `bench/fixtures/moon.jpg`) and `DrawingPart` (any

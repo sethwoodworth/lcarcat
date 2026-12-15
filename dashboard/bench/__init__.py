@@ -149,23 +149,11 @@ def planned(name: str, display_name: str, rail_name: str, group: str,
 PAGES: Dict[str, Type[BenchPage]] = {INDEX: IndexPage}
 
 # Imported here, not at the top: the page modules subclass BenchPage.
-from . import shapes  # noqa: E402
+from . import shapes, widget_pages  # noqa: E402
 
-for _page in shapes.PAGES:
+for _page in shapes.PAGES + tuple(widget_pages.PAGES):
     PAGES[_page.name] = _page
-for _spec in (
-    ("orrery", "ORRERY", "ORRERY", WIDGETS, "lcarcat-nx5.4"),
-    ("sky", "SKY", "SKY", WIDGETS, "lcarcat-nx5.4"),
-    ("moon", "MOON", "MOON", WIDGETS, "lcarcat-nx5.4"),
-    ("sol", "SOL", "SOL", WIDGETS, "lcarcat-nx5.4"),
-    ("jira", "WORK ITEMS", "WORK", WIDGETS, "lcarcat-nx5.4"),
-    ("pull-requests", "PULL REQUESTS", "REVIEW", WIDGETS, "lcarcat-nx5.4"),
-    ("stardate", "STARDATE", "CLOCK", WIDGETS, "lcarcat-nx5.4"),
-    ("telemetry", "TELEMETRY", "METERS", WIDGETS, "lcarcat-nx5.4"),
-    ("states", "STATES", "STATES", WIDGETS, "lcarcat-nx5.4"),
-):
-    PAGES[_spec[0]] = planned(*_spec)
-del _spec, _page
+del _page
 
 
 def build(name: str) -> BenchPage:

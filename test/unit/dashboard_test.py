@@ -999,7 +999,7 @@ class CacheFirstStartupTest(unittest.TestCase):
         work.prime_from_cache()
         self.assertFalse(work.acquiring)
         self.assertEqual([item.key for item in work.queue.items], ["OPS-1"])
-        self.assertIn("CACHED-", work.chrome().chips[0].label)
+        self.assertIn("CACHED-", work.status_chips()[0].label)
 
         pulls = PullRequestWidget()
         pulls.prime_from_cache()
@@ -1043,6 +1043,36 @@ class CacheFirstStartupTest(unittest.TestCase):
         with mock.patch("dashboard.layouts.Panel", Spy):
             Placement(work, Rect(0, 0, 40, 10)).draw(painter=None)
         self.assertEqual(seen["chips"][0].label, "ACQUIRING")
+
+    def test_status_chips_sit_at_the_cap_end(self):
+        # A narrow header drops chips from the elbow end; the data's state
+        # must be the last to go, so it sits at the cap end either way round.
+        from unittest import mock
+
+        from dashboard.layouts import Placement
+        from dashboard.sources import cache, jira
+        from dashboard.widgets import JiraWidget
+
+        work = JiraWidget()
+        work._has_data = True
+        work.queue = jira.WorkItemQueue(
+            items=[jira.WorkItem("OPS-1", "A", "In Progress", "In Progress",
+                                 "Task", "High", "")],
+            live=False, cached=cache.CachedValue(None, 0.0))
+        for facing, index in (("left", -1), ("right", 0)):
+            seen = {}
+
+            class Spy:
+                def __init__(self, **kwargs):
+                    seen.update(kwargs)
+
+                def draw(self, painter):
+                    return None
+
+            with mock.patch("dashboard.layouts.Panel", Spy):
+                Placement(work, Rect(0, 0, 40, 10), facing=facing).draw(None)
+            self.assertTrue(seen["chips"][index].label.startswith("CACHED-"),
+                            facing)
 
     def test_interactive_start_does_not_wait_for_fetches(self):
         from unittest import mock
@@ -1198,12 +1228,131 @@ class BenchTest(unittest.TestCase):
         chip.action(None)
         self.assertTrue(orrery.guides)
 
+    def test_every_bench_page_is_built(self):
+        from dashboard import bench
+
+        for name in bench.names():
+            self.assertFalse(bench.PAGES[name].__name__.startswith("Planned"),
+                             name)
+
+    def test_states_page_shows_each_state_in_its_header(self):
+        from dashboard import bench
+
+        page = bench.build("states")
+        chips = {}
+        for label, widget in page.panes:
+            widget.prime_from_cache()
+            widget.refresh_if_due()
+            chips[label] = [chip.label for chip in widget.status_chips()
+                            + list(widget.chrome().chips)]
+        self.assertNotIn("CACHED-3H", chips["LIVE"])
+        self.assertIn("CACHED-3H", chips["STALE"])
+        self.assertIn("OFFLINE", chips["DOWN"])
+        self.assertEqual(chips["NEW"], ["ACQUIRING"])
+
+    def test_widget_page_drops_variants_that_would_be_too_short(self):
+        from dashboard import bench
+
+        page = bench.build("jira")
+        self.assertEqual(len(page.place(Rect(0, 0, 70, 18))), 2)
+        self.assertEqual(len(page.place(Rect(0, 0, 160, 48))), 4)
+
     def test_pill_cluster_without_on_select_still_toggles(self):
         from dashboard.widgets import PillClusterWidget
 
         cluster = PillClusterWidget(labels=("A", "B"))
         cluster.select("A")
         self.assertEqual(cluster.lit, {"A"})
+
+
+class BenchSamplesTest(unittest.TestCase):
+    """Widgets on fixture data: no network, no cache, no drift (lcarcat-nx5.3)."""
+
+    def setUp(self):
+        from unittest import mock
+
+        from dashboard.sources import dialamoon, github, jira, solar, system
+
+        for module, name in ((jira, "load"), (github, "load"),
+                             (dialamoon, "load"), (solar, "load"),
+                             (system, "read")):
+            patcher = mock.patch.object(
+                module, name,
+                side_effect=AssertionError("%s.%s called" % (module.__name__, name)))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_every_dashboard_widget_has_a_sample(self):
+        from dashboard import widgets
+        from dashboard.bench import samples
+
+        wanted = set(widgets.names()) - {"pill-cluster"}
+        self.assertEqual(set(samples.names()), wanted)
+
+    def test_samples_hold_data_and_stay_frozen(self):
+        from dashboard.bench import samples
+
+        for name in samples.names():
+            widget = samples.build(name)
+            widget.prime_from_cache()
+            widget.refresh_if_due()
+            widget.wait_for_refresh(30)
+            self.assertIsNone(widget.error, name)
+            self.assertFalse(widget.acquiring, name)
+            # A second pass is a no-op: nothing refreshes a fixture.
+            self.assertFalse(widget.refresh_if_due(now=10 ** 10), name)
+
+    def test_a_forced_dashboard_refresh_keeps_fixtures(self):
+        # Dashboard.refresh(force=True) zeroes each widget's timestamp; that
+        # once let the live refresh replace a frozen fixture.
+        import io
+
+        from dashboard import bench
+        from dashboard.app import Dashboard
+        from dashboard.assets import CellSize
+
+        for name in ("jira", "telemetry", "stardate", "states"):
+            page = bench.build(name)
+            dashboard = Dashboard(page, stream=io.StringIO(),
+                                  cell_size=CellSize(12, 26), allow_images=False)
+            dashboard.prime()
+            dashboard.refresh(force=True, wait=True)
+            for widget in page.all_widgets():
+                self.assertIsNone(widget.error if name != "states" else None)
+        clock = bench.build("stardate").large
+        Dashboard(bench.build("stardate"), stream=io.StringIO(),
+                  cell_size=CellSize(12, 26)).refresh(force=True)
+        self.assertEqual(clock.moment.strftime("%H:%M"), "23:58")
+
+    def test_fixture_contents(self):
+        from dashboard.bench import samples
+
+        work = samples.build("jira")
+        self.assertEqual(len(work.queue.blocked), 1)
+        self.assertTrue(work.queue.active)
+        pulls = samples.build("pull-requests")
+        states = {pr.state_label() for pr in pulls.queues.mine}
+        self.assertEqual(states, {"APPROVED", "FAILING", "DRAFT"})
+        self.assertEqual(samples.build("stardate").moment.strftime("%H:%M"),
+                         "23:58")
+        self.assertTrue(samples.build("sol").conditions.image_path.exists())
+        self.assertIsNone(samples.build("telemetry").reading.battery_percent)
+
+    def test_ephemeris_samples_compute_at_the_fixed_moment(self):
+        from dashboard.bench import samples
+
+        first, second = samples.build("orrery"), samples.build("orrery")
+        for widget in (first, second):
+            widget.refresh_if_due()
+            widget.wait_for_refresh(30)
+        self.assertEqual(first.positions, second.positions)
+        self.assertEqual(first.observer.name, "GREENWICH")
+
+    def test_options_reach_the_widget(self):
+        from dashboard.bench import samples
+
+        self.assertTrue(samples.build("jira", columnar=True).columnar)
+        self.assertTrue(samples.build("pull-requests", pill_style=True).pill_style)
 
 
 if __name__ == "__main__":

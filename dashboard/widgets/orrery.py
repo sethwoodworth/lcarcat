@@ -81,6 +81,9 @@ class OrreryWidget(Widget):
         self.show_key = show_key
         self.show_distance = show_distance
         self.observer = ephemeris.Observer.from_environment()
+        #: Compute for this Julian day instead of now. Set by fixtures, so the
+        #: bench draws the same sky every run.
+        self.fixed_julian_day: Optional[float] = None
         self.positions: Dict[str, Tuple[float, float]] = {}
         self.moon_longitude: float = 0.0
         self.moon_distance_km: float = 0.0
@@ -102,7 +105,7 @@ class OrreryWidget(Widget):
         return names
 
     def refresh(self) -> None:
-        jd = ephemeris.julian_day()
+        jd = self.fixed_julian_day or ephemeris.julian_day()
         self.positions = ephemeris.heliocentric_longitudes(jd, self.bodies)
         if self.show_moon:
             self.moon_longitude = ephemeris.moon_geocentric_longitude(jd)
@@ -313,12 +316,14 @@ class SkyWidget(Widget):
         self.include_minor_planets = include_minor_planets
         self.visible_only = visible_only
         self.observer = ephemeris.Observer.from_environment()
+        #: As on the orrery: a fixed moment for fixtures.
+        self.fixed_julian_day: Optional[float] = None
         self.sun: Optional[ephemeris.SkyPosition] = None
         self.moon: Optional[ephemeris.MoonState] = None
         self.planets: List[ephemeris.SkyPosition] = []
 
     def refresh(self) -> None:
-        jd = ephemeris.julian_day()
+        jd = self.fixed_julian_day or ephemeris.julian_day()
         names = ephemeris.PLANET_ORDER
         if self.include_minor_planets:
             names = names + ephemeris.MINOR_PLANET_ORDER
@@ -389,11 +394,14 @@ class MoonWidget(FramedImageWidget):
         super().__init__(title=title, color=color, framed=framed)
         self.use_nasa_image = use_nasa_image
         self.observer = ephemeris.Observer.from_environment()
+        #: As on the orrery: a fixed moment for fixtures.
+        self.fixed_julian_day: Optional[float] = None
         self.state: Optional[ephemeris.MoonState] = None
         self.frame: Optional[dialamoon.MoonFrame] = None
 
     def refresh(self) -> None:
-        self.state = ephemeris.moon_state(self.observer, ephemeris.julian_day())
+        self.state = ephemeris.moon_state(
+            self.observer, self.fixed_julian_day or ephemeris.julian_day())
         if self.use_nasa_image:
             self.frame = dialamoon.load()
 

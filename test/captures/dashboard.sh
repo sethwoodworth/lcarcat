@@ -50,8 +50,10 @@ for layout in "${LAYOUTS[@]}"; do
   fi
   "$H" send-text "$REPO/dashboard/run.sh $args --frames 1 --hold"$'\n'
   # The first run of a layout generates any curve PNGs it needs, which is slower
-  # than the redraw; give it room before capturing.
-  sleep 4
+  # than the redraw; give it room before capturing. Bench pages wait longer:
+  # --frames 1 waits for every fixture's first computation, and a page of four
+  # orreries computes four ephemerides before it draws (about 5 s).
+  if [[ "$layout" == bench/* ]]; then sleep "${LCARCAT_BENCH_WAIT:-9}"; else sleep 4; fi
   "$H" snapshot "$shot"
   # Ctrl-C leaves the alternate screen and restores the shell for the next layout.
   "$H" send-text $'\x03'

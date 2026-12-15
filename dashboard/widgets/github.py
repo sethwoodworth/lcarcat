@@ -70,12 +70,17 @@ class PullRequestWidget(Widget):
                                   ORANGE, ChipStyle.COLOR))
             if self.show_mine and queues.mine:
                 chips.append(Chip("%02d-MINE" % len(queues.mine), SKY, ChipStyle.COLOR))
-            if not queues.live:
-                label = ("CACHED-%s" % queues.cached.age_label()
-                         if queues.cached else "NO-SOURCE")
-                chips.insert(0, Chip(label, RED_ALERT if not queues.cached else SKY,
-                                     ChipStyle.COLOR))
         return WidgetChrome(title=self.title, color=self.color, chips=tuple(chips))
+
+    def status_chips(self) -> List[Chip]:
+        """Where the data came from, with the base OFFLINE/ACQUIRING chips."""
+        chips = super().status_chips()
+        queues = self.queues
+        if queues is not None and not queues.live:
+            chips.append(Chip("CACHED-%s" % queues.cached.age_label(), SKY,
+                              ChipStyle.COLOR) if queues.cached is not None
+                         else Chip("NO-SOURCE", RED_ALERT, ChipStyle.COLOR))
+        return chips
 
     def render(self, painter: Painter, rect: Rect) -> None:
         if not rect:

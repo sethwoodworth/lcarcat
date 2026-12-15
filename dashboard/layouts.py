@@ -46,6 +46,13 @@ class Placement:
 
     def draw(self, painter: Painter) -> None:
         chrome = self.widget.chrome()
+        # Status chips (OFFLINE, ACQUIRING, CACHED-3H, NO-SOURCE) go at the cap
+        # end of the group. A header too narrow for every chip drops them from
+        # the elbow end, and the state of the data is the last thing to lose.
+        # The cap is on the right of a left-facing panel, the left otherwise.
+        status = tuple(self.widget.status_chips())
+        chips = (status + tuple(chrome.chips) if self.facing == "right"
+                 else tuple(chrome.chips) + status)
         panel = Panel(
             rect=self.rect,
             title=chrome.title,
@@ -53,7 +60,7 @@ class Placement:
             style=self.style,
             facing=self.facing,
             rail_width=self.rail_width,
-            chips=tuple(self.widget.status_chips()) + tuple(chrome.chips),
+            chips=chips,
             rail_blocks=self.rail_blocks or chrome.rail_blocks,
             seam=self.seam,
         )

@@ -1,0 +1,12 @@
+{
+ "jql": "assignee = currentUser() AND statusCategory != Done ORDER BY updated DESC",
+ "items": [
+  {"key": "OPS-1423", "summary": "Reroute auxiliary power through the deflector array", "status": "In Progress", "status_category": "In Progress", "issue_type": "Task", "priority": "High", "updated": "2026-12-15T18:02:00Z", "project": "OPS"},
+  {"key": "OPS-1419", "summary": "Calibrate long-range sensors after the ion storm", "status": "Blocked", "status_category": "In Progress", "issue_type": "Bug", "priority": "Highest", "updated": "2026-12-15T16:40:00Z", "project": "OPS"},
+  {"key": "ENG-0877", "summary": "Warp core diagnostic level three", "status": "In Review", "status_category": "In Progress", "issue_type": "Task", "priority": "Medium", "updated": "2026-12-15T14:11:00Z", "project": "ENG"},
+  {"key": "ENG-0870", "summary": "Plasma conduit replacement, deck twelve", "status": "Epic", "status_category": "To Do", "issue_type": "Epic", "priority": "Medium", "updated": "2026-12-14T09:30:00Z", "project": "ENG"},
+  {"key": "SCI-0312", "summary": "Survey the nebula's spectral signature before departure, cross-referencing the stellar cartography database for prior surveys", "status": "To Do", "status_category": "To Do", "issue_type": "Story", "priority": "Low", "updated": "2026-12-13T21:05:00Z", "project": "SCI"},
+  {"key": "OPS-1388", "summary": "Update shuttlebay docking procedures", "status": "To Do", "status_category": "To Do", "issue_type": "Task", "priority": "Medium", "updated": "2026-12-12T11:47:00Z", "project": "OPS"},
+  {"key": "TAC-0099", "summary": "Phaser array alignment drift", "status": "Backlog", "status_category": "To Do", "issue_type": "Bug", "priority": "Low", "updated": "2026-12-10T08:15:00Z", "project": "TAC"}
+ ]
+}

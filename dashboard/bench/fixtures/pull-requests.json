@@ -1,0 +1,11 @@
+{
+ "mine": [
+  {"repository": "example/helm", "number": 214, "title": "Smooth the impulse curve near docking speed", "url": "https://example.invalid/helm/214", "author": "bench", "is_draft": false, "review_decision": "APPROVED", "checks": "SUCCESS", "updated_at": "2026-12-15T17:20:00Z"},
+  {"repository": "example/sensors", "number": 88, "title": "Filter ion-storm noise from the long-range array", "url": "https://example.invalid/sensors/88", "author": "bench", "is_draft": false, "review_decision": "CHANGES_REQUESTED", "checks": "FAILURE", "updated_at": "2026-12-15T15:02:00Z"},
+  {"repository": "example/helm", "number": 216, "title": "Draft: course plotting rewrite", "url": "https://example.invalid/helm/216", "author": "bench", "is_draft": true, "review_decision": "", "checks": "PENDING", "updated_at": "2026-12-15T12:44:00Z"}
+ ],
+ "awaiting_my_review": [
+  {"repository": "example/engineering", "number": 402, "title": "Raise the warp core containment threshold and log every excursion above it for the chief engineer's morning review", "url": "https://example.invalid/engineering/402", "author": "chief-engineer", "is_draft": false, "review_decision": "REVIEW_REQUIRED", "checks": "SUCCESS", "updated_at": "2026-12-15T16:58:00Z"},
+  {"repository": "example/sensors", "number": 91, "title": "Spectral survey export", "url": "https://example.invalid/sensors/91", "author": "science-officer", "is_draft": false, "review_decision": "REVIEW_REQUIRED", "checks": "PENDING", "updated_at": "2026-12-15T10:31:00Z"}
+ ]
+}

@@ -1,0 +1,55 @@
+{
+ "image": {
+  "id": 1176743,
+  "url": "http://svs.gsfc.nasa.gov/vis/a000000/a005500/a005587/frames/730x730_1x1_30p/moon.8373.jpg",
+  "filename": "moon.8373.jpg",
+  "media_type": "Image",
+  "alt_text": "An image of the moon, as it would appear on 2026-12-15 20:00:00+00:00. (Frame: 8373)",
+  "width": 730,
+  "height": 730,
+  "pixels": 532900
+ },
+ "image_highres": {
+  "id": 1176744,
+  "url": "http://svs.gsfc.nasa.gov/vis/a000000/a005500/a005587/frames/5760x3240_16x9_30p/fancy/comp.8373.tif",
+  "filename": "comp.8373.tif",
+  "media_type": "Image",
+  "alt_text": "An image of the moon, as it would appear on 2026-12-15 20:00:00+00:00. (Frame: 8373)",
+  "width": 5760,
+  "height": 3240,
+  "pixels": 18662400
+ },
+ "su_image": {
+  "id": 1194263,
+  "url": "http://svs.gsfc.nasa.gov/vis/a000000/a005500/a005588/frames/730x730_1x1_30p/moon.8373.jpg",
+  "filename": "moon.8373.jpg",
+  "media_type": "Image",
+  "alt_text": "An image of the moon, as it would appear on 2026-12-15 20:00:00+00:00. (Frame: 8373)",
+  "width": 730,
+  "height": 730,
+  "pixels": 532900
+ },
+ "su_image_highres": {
+  "id": 1194264,
+  "url": "http://svs.gsfc.nasa.gov/vis/a000000/a005500/a005588/frames/5760x3240_16x9_30p/fancy/comp.8373.tif",
+  "filename": "comp.8373.tif",
+  "media_type": "Image",
+  "alt_text": "An image of the moon, as it would appear on 2026-12-15 20:00:00+00:00. (Frame: 8373)",
+  "width": 5760,
+  "height": 3240,
+  "pixels": 18662400
+ },
+ "time": "2026-12-15T20:00",
+ "phase": 36.3,
+ "obscuration": 0.0,
+ "age": 6.797,
+ "diameter": 1805.3,
+ "distance": 397021.0,
+ "j2000_ra": 22.5735,
+ "j2000_dec": -7.5048,
+ "subsolar_lon": 99.373,
+ "subsolar_lat": -1.359,
+ "subearth_lon": -6.584,
+ "subearth_lat": -1.724,
+ "posangle": 339.768
+}
