@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""Rerun a demo whenever the dashboard's code changes.
+"""Rerun a screen whenever the dashboard's code changes.
 
 Runs ``python -m <module> --hold`` and watches every ``.py`` file under
-``dashboard/`` and ``generate/``. When one is saved, the demo is interrupted --
-so it leaves the alternate screen cleanly -- and started again. A demo that
+``dashboard/`` and ``generate/``. When one is saved, the screen is interrupted
+-- so it leaves the alternate screen cleanly -- and started again. One that
 crashes leaves its traceback on screen until the next save.
 
-    uv run --with pillow python -m dashboard.tools.live_preview \\
-        dashboard.tools.pill_grid_demo [demo arguments...]
+    uv run --with pillow --with astropy --with blessed \\
+        python -m dashboard.tools.live_preview dashboard.app --bench pills
 
 Ctrl-C stops the watcher and the demo together.
 """

@@ -164,8 +164,8 @@ and the key centres itself within it, so a line through the sun passes through
 the middle of the key. Centre on the columns that *fit* rather than the columns
 the entries *fill* and the box comes out nearly pane-wide, which puts the key
 flush left; `OrreryWidget.key_bounds(rect)` reports the box it will actually
-occupy, and `panel_split_demo --guides` draws that box against a rule through
-the sun.
+occupy. On the bench's JOINS page, the GUIDES chip in the orrery's header
+draws that box against a rule through the sun.
 
 `show_key=False` leaves the plot alone in its pane.
 
@@ -193,11 +193,20 @@ buffer, with the chip group ending beside it. On a mirrored panel that is the
 *left* end of the bar.
 
 **Fitting.** Roughly two columns per character against one for cell text, so a
-long title on a narrow bar is shortened rather than clipped:
-`PULL REQUESTS` → `PLL RQSTS` → `PR`. Each word keeps its first and last letter,
-so `STATUS` becomes `STTS` and not `STT`; words of three letters or fewer are
-left alone. If even the initials do not fit, the bar falls back to one row of
-cell text.
+long title on a narrow bar is shortened rather than clipped, by the ladder in
+`dashboard/labels.py`:
+
+- **Agreed short forms first.** `labels.SHORT_FORMS` lists names with
+  hand-picked forms, following Trek usage where there is one:
+  `OPERATIONS` → `OPS`, `STELLAR CARTOGRAPHY` → `CARTOGRAPHY` → `STR`,
+  `PULL REQUESTS` → `PRS`. A name that shortens badly gets an entry there.
+- **Otherwise, drop words.** Leading words go first, so the last word (usually
+  the noun) stays: `WORK QUEUE` → `QUEUE`. A single word then takes its first
+  three letters: `QUE`.
+- **Never disemvowel.** `PLL RQSTS` reads as a typo (Seth, 2026-12-15).
+
+If no form fits, the bar falls back to one row of cell text, and below that it
+leaves the title off. It never shows an ellipsis.
 
 **Turning it off.** `LCARCAT_BLOCK_TITLES=0` renders every title as cell text —
 which is also what a terminal without the graphics protocol would show.
@@ -256,8 +265,9 @@ A layout answers to three names, and they are not interchangeable:
 
 The rail names are short **by construction**, not by truncation — a rail that
 clipped `STELLAR CARTOGRAPHY` to `STELL` would be naming nothing. Below that the
-rail abbreviates with the same ladder the bar titles use (`STLLR`), so a narrow
-stem still reads.
+rail shortens with the same ladder the bar titles use (`STELLAR` → `STE`), so a
+narrow stem still reads. A rail block where no form fits has no label: no
+ellipsis.
 
 The frame wears the layout's own name because the frame *is* the screen. It used
 to say `LCARCAT` and carry the layout name again as a chip beside it, which was
@@ -321,7 +331,7 @@ competes with the chrome that is supposed to carry the design.
 | `operations` | work only, holodeck-panel style — Jira as a three-column catalogue, PRs as capped pills |
 | `astrometrics` | *(default)* facing frames — large orrery left with a right-facing elbow, moon and sun right |
 | `stellar-cartography` | the sky alone — full-height orrery, sky readout, moon, clock; no work panes |
-| `viewscreen` | *(temporarily)* a shape bench in quarters — the moon between upright brackets, the moon between lying brackets, a 4×4 pill cluster, and a placeholder for the data cascade |
+| `viewscreen` | ambient — an oversized clock, the sky above the horizon, and queue counts, for a screen across the room |
 
 A layout is the only place that decides which widgets exist, where they go, and
 what color their chrome is. Adding a fifth layout means adding a class; it does
@@ -485,6 +495,19 @@ dashboard/run.sh --bench frames     # one page
 - **Planned pages** are placeholders naming the bead that will build them, so
   the index shows the whole bench from the start.
 
+| Shape page | Shows |
+|------------|-------|
+| `frames` | left- and right-facing C-bracket panels; upright and lying bracket frames around the fixture moon |
+| `seams` | every block-element seam, upright (U+2580..U+2588) and lying (U+2588..U+2590) |
+| `pills` | pill clusters of four, three and two columns, clickable; one-row pills |
+| `joins` | the orrery and its key in one panel (GUIDES chip checks the centring); places held for E1 sweep and C3 wrist |
+| `data` | the quantized meter at five fills, a sparkline; places held for F1, C2, G1 |
+| `type` | block-letter and one-row bar titles, chips, rail labels, the `labels.ladder` short forms |
+
+Shape pages are built from `dashboard/bench/parts.py`: `TextPart`, `ImagePart`
+(defaults to `bench/fixtures/moon.jpg`) and `DrawingPart` (any
+`draw(painter, rect)`). They are placed with `Placement`, like any layout.
+
 The code is `dashboard/bench/`. A page is a `BenchPage`, which is a `Layout`
 whose `navigation_registry()` and `navigation_names()` point at the bench's
 `PAGES` registry rather than at `LAYOUTS`. The app switches screens through
@@ -505,16 +528,14 @@ than the window scrolls the frame, which looks like a layout bug but isn't. For
 
 ## Iterating on a shape
 
-`dashboard/tools/live_preview.py` runs a demo, or the dashboard itself, and
-restarts it whenever a `.py` file under `dashboard/` or `generate/` is saved:
+`dashboard/tools/live_preview.py` runs a bench page or a layout, and restarts
+it whenever a `.py` file under `dashboard/` or `generate/` is saved:
 
 ```
 uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
-    dashboard.tools.pill_grid_demo
-uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
-    dashboard.app --layout viewscreen
-uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
     dashboard.app --bench pills
+uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
+    dashboard.app --layout bridge
 ```
 
 - **How it restarts.** It interrupts the running copy, which leaves the
@@ -523,16 +544,21 @@ uv run --with pillow --with astropy --with blessed python -m dashboard.tools.liv
 - **When the code breaks.** A crash leaves its traceback on screen until the
   next save.
 - **What a restart loses.** State, such as which pills are lit.
+- **Clicks still work.** `--hold` on its own leaves input on, so pills, chips
+  and the rail respond under live preview. Only `--once` and `--frames` turn
+  input off.
 - **The usual setup.** Run it in a kitty split beside the editor or agent.
 
-The demos are `dashboard/tools/*_demo.py`:
+The old `dashboard/tools/*_demo.py` scripts are gone. Their drawings are bench
+pages now (see "The bench"):
 
-- **`bracket_frame_demo`** shows every seam option. With `--view frames`, it
-  shows one chosen pair around the moon.
-- **`pill_grid_demo`** takes clicks.
-- **`frame_styles_demo` and `panel_split_demo`** predate the live preview.
-
-The `viewscreen` layout is a temporary bench for the newer shapes.
+| Was | Now |
+|-----|-----|
+| `frame_styles_demo` | `--bench frames`, upper half |
+| `bracket_frame_demo --view frames` | `--bench frames`, lower half |
+| `bracket_frame_demo` (seams) | `--bench seams` |
+| `pill_grid_demo` | `--bench pills` |
+| `panel_split_demo [--guides]` | `--bench joins` (GUIDES chip) |
 
 ## Testing
 

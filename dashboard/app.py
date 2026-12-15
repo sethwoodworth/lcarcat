@@ -355,8 +355,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     # A one-shot render has nobody to click it, and putting the terminal into
     # cbreak plus mouse reporting for a single frame is a hazard with no upside.
+    # --hold alone stays interactive: it is how live_preview runs a screen, and
+    # a bench page under live preview still needs its pills and rail to click.
+    # Captures pass --frames 1 alongside --hold, which turns input off.
     interactive = not (arguments.no_interactive or arguments.once
-                       or arguments.hold or arguments.frames is not None)
+                       or arguments.frames is not None)
     if interactive:
         layout.on_navigate = dashboard.switch_layout
 

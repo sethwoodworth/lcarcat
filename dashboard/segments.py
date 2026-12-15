@@ -704,12 +704,14 @@ def draw_rail(
             seam_rows.append(body.bottom if seam in SEAMS_INKED_AT_START
                              else body.bottom - 1)
         if block.label and rect.width >= 3:
-            # Abbreviate rather than clip: a rail is a few columns wide, and
-            # STLLR reads where STELL does not. Same ladder the bar titles use.
-            label = labels.fit(block.label, text_width, rect.width - 1) \
-                or truncate(block.label, rect.width - 1)
+            # Abbreviate rather than clip: a rail is a few columns wide. Same
+            # ladder the bar titles use, and the same answer when no rung
+            # fits -- no label, never an ellipsis.
+            label = labels.fit(block.label, text_width, rect.width - 1)
             label_row = body.bottom - 1
-            if align_labels == "right":
+            if not label:
+                pass
+            elif align_labels == "right":
                 canvas.text_right(rect.right - 1, label_row, label,
                                   foreground=block.label_color or CANVAS)
             else:

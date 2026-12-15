@@ -2,7 +2,8 @@
 # requires: uv
 # Capture: frame styles the segment library can express.
 #
-# A left-facing bracket panel beside a right-facing one, plus a column of pills.
+# The bench FRAMES page: a left-facing bracket panel beside a right-facing one,
+# and the bracket frames, upright and lying, around a fixture moon.
 # Reference shot for the question "can we build the LCARS panel arrangements from
 # the show" — the answer is visual, so this is a capture rather than an assertion.
 
@@ -20,7 +21,7 @@ fi
 
 "$H" launch
 sleep 1.5
-"$H" send-text "cd $REPO && uv run --quiet --with pillow python -m dashboard.tools.frame_styles_demo --hold"$'\n'
+"$H" send-text "$REPO/dashboard/run.sh --bench frames --frames 1 --hold"$'\n'
 sleep 4
 "$H" snapshot "frame-styles"
 "$H" send-text $'\x03'

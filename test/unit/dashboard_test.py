@@ -180,29 +180,37 @@ class DiacriticsTest(unittest.TestCase):
 class LabelLadderTest(unittest.TestCase):
     """Shortening a block-letter title that will not fit its bar."""
 
-    def test_disemvowel_keeps_the_ends_of_each_word(self):
-        self.assertEqual(labels.disemvowel("PULL REQUESTS"), "PLL RQSTS")
-        self.assertEqual(labels.disemvowel("SYSTEM STATUS"), "SYSTM STTS")
+    def test_agreed_short_forms_replace_the_computed_ones(self):
+        self.assertEqual(list(labels.ladder("OPERATIONS")), ["OPERATIONS", "OPS"])
+        self.assertEqual(list(labels.ladder("STELLAR CARTOGRAPHY")),
+                         ["STELLAR CARTOGRAPHY", "CARTOGRAPHY", "STR"])
+        self.assertEqual(list(labels.ladder("PULL REQUESTS")),
+                         ["PULL REQUESTS", "PRS"])
+        self.assertEqual(list(labels.ladder("SOL SYSTEM")), ["SOL SYSTEM", "SOL"])
 
-    def test_short_words_are_left_alone(self):
-        # Nothing can come out of SKY that leaves it a word.
-        self.assertEqual(labels.disemvowel("SKY"), "SKY")
-        self.assertEqual(labels.disemvowel("SOL SYSTEM"), "SOL SYSTM")
-
-    def test_initials_of_several_words_and_of_one(self):
-        self.assertEqual(labels.initials("PULL REQUESTS"), "PR")
-        self.assertEqual(labels.initials("CHRONOMETER"), "CHR")
-
-    def test_ladder_is_distinct_and_widest_first(self):
-        rungs = list(labels.ladder("ACTIVE WORK"))
-        self.assertEqual(rungs, ["ACTIVE WORK", "ACTVE WRK", "AW"])
+    def test_other_names_drop_leading_words_then_take_three_letters(self):
+        self.assertEqual(list(labels.ladder("ACTIVE WORK")),
+                         ["ACTIVE WORK", "WORK", "WOR"])
+        self.assertEqual(list(labels.ladder("WORK QUEUE")),
+                         ["WORK QUEUE", "QUEUE", "QUE"])
         self.assertEqual(list(labels.ladder("SKY")), ["SKY"])
+
+    def test_computed_rungs_are_whole_words_or_a_word_start(self):
+        # Never disemvowelled: each rung is the name's trailing words, or the
+        # first three letters of its last word.
+        for name in ("TELEMETRY", "WORK ITEMS", "NO-SOURCE", "RIGHT FACING"):
+            self.assertNotIn(name, labels.SHORT_FORMS)
+            words = name.split()
+            for rung in labels.ladder(name):
+                self.assertTrue(name.endswith(rung) or words[-1].startswith(rung),
+                                rung)
 
     def test_fit_takes_the_widest_that_fits(self):
         width = len
         self.assertEqual(labels.fit("PULL REQUESTS", width, 40), "PULL REQUESTS")
-        self.assertEqual(labels.fit("PULL REQUESTS", width, 10), "PLL RQSTS")
-        self.assertEqual(labels.fit("PULL REQUESTS", width, 5), "PR")
+        self.assertEqual(labels.fit("PULL REQUESTS", width, 10), "PRS")
+        self.assertEqual(labels.fit("ASTROMETRICS", width, 5), "ASTRO")
+        self.assertEqual(labels.fit("ASTROMETRICS", width, 4), "AST")
 
     def test_fit_gives_up_rather_than_clipping(self):
         # Callers fall back to cell text; a clipped block label reads as a fault.
@@ -1050,7 +1058,9 @@ class CacheFirstStartupTest(unittest.TestCase):
                                   return_value=app.CellSize(19, 38)):
             app.main(["--layout", "operations"])
             app.main(["--layout", "operations", "--frames", "1"])
-        self.assertEqual(calls, [False, True])
+            # live_preview runs --hold alone, and its pages must take clicks.
+            app.main(["--layout", "operations", "--hold"])
+        self.assertEqual(calls, [False, True, False])
 
     def test_importing_layouts_does_not_load_astropy(self):
         import subprocess
@@ -1104,7 +1114,8 @@ class BenchTest(unittest.TestCase):
 
         frames = bench.build("frames")
         self.assertEqual(frames.navigation_names(),
-                         ["index", "frames", "pills", "joins", "data", "type"])
+                         ["index", "frames", "seams", "pills", "joins", "data",
+                          "type"])
         self.assertEqual(bench.build("moon").navigation_names()[:2],
                          ["index", "orrery"])
         self.assertEqual(bench.build("index").navigation_names(), ["index"])
@@ -1148,7 +1159,7 @@ class BenchTest(unittest.TestCase):
         class Key(str):
             code = None
 
-        self.assertTrue(dashboard.handle_key(Key("4")))
+        self.assertTrue(dashboard.handle_key(Key("5")))
         self.assertEqual(dashboard.layout.name, "joins")
         self.assertTrue(dashboard.handle_key(Key("1")))
         self.assertEqual(dashboard.layout.name, "index")
@@ -1162,6 +1173,30 @@ class BenchTest(unittest.TestCase):
         with contextlib.redirect_stderr(io.StringIO()) as errors:
             self.assertEqual(app.main(["--bench", "no-such-page"]), 2)
         self.assertIn("no-such-page", errors.getvalue())
+
+    def test_shape_pages_are_real_pages_not_placeholders(self):
+        from dashboard import bench
+        from dashboard.bench import shapes
+
+        for page in shapes.PAGES:
+            self.assertIs(bench.PAGES[page.name], page)
+            self.assertEqual(page.group, bench.SHAPES)
+
+    def test_bench_parts_never_show_acquiring(self):
+        from dashboard.bench.parts import DrawingPart, ImagePart, TextPart
+
+        for part in (TextPart(("A",)), ImagePart(), DrawingPart(lambda p, r: None)):
+            self.assertEqual(part.status_chips(), [])
+        self.assertTrue(ImagePart().source.exists())
+
+    def test_guides_chip_toggles_the_overlay(self):
+        from dashboard.bench.shapes import GuidedOrrery
+
+        orrery = GuidedOrrery()
+        chip = [c for c in orrery.chrome().chips if c.label == "GUIDES"][0]
+        self.assertFalse(orrery.guides)
+        chip.action(None)
+        self.assertTrue(orrery.guides)
 
     def test_pill_cluster_without_on_select_still_toggles(self):
         from dashboard.widgets import PillClusterWidget

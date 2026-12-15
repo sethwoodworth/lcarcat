@@ -2,59 +2,67 @@
 
 A block-letter title costs about two columns per character, so on a narrow bar
 the choice is not "label or no label" but "which shorter label". LCARS panels
-abbreviate rather than truncate -- the reference screens are full of clipped
-words that are clipped *deliberately*, at the vowels, and never with an
-ellipsis, which is a typographic mark LCARS does not use.
+abbreviate rather than truncate, and never with an ellipsis, which is a
+typographic mark LCARS does not use.
 
-The ladder, widest first:
+The ladder, widest first, comes from one of two places:
 
-    PULL REQUESTS  ->  PLL RQSTS  ->  PR
+1. **The agreed short forms** in :data:`SHORT_FORMS`, chosen by hand and
+   following Trek usage where there is one: ``OPERATIONS -> OPS``. A name listed
+   there takes exactly those forms, in that order.
+2. **Otherwise, dropping words.** A name of several words loses its leading
+   words one at a time, so the last word, usually the noun, is what remains:
+   ``WORK QUEUE -> QUEUE``. A single word then falls back to its first three
+   letters: ``QUEUE -> QUE``.
 
-``fit`` tries each rung and returns the first that fits, so a wide bar keeps
-the full words and a narrow one keeps an initialism.
+Words are never disemvowelled (``PLL RQSTS``). Seth's call, 2026-12-15: a word
+with its vowels gone reads as a typo, not as LCARS.
+
+``fit`` tries each rung and returns the first that fits, or ``None``. A caller
+with ``None`` leaves the label off; it never clips one.
 """
 from __future__ import annotations
 
-from typing import Callable, Iterator, Optional
+from typing import Callable, Dict, Iterator, Optional, Tuple
 
-VOWELS = "AEIOU"
+#: Full name -> its shorter forms, widest first. Add to this rather than to the
+#: rules: a name that shortens badly gets an entry here.
+SHORT_FORMS: Dict[str, Tuple[str, ...]] = {
+    "STELLAR CARTOGRAPHY": ("CARTOGRAPHY", "STR"),
+    "PULL REQUESTS": ("PRS",),
+    "ASTROMETRICS": ("ASTRO", "AST"),
+    "HELIOCENTRIC": ("HELIO", "HEL"),
+    "OPERATIONS": ("OPS",),
+    "VIEWSCREEN": ("SCREEN", "SCR"),
+    "SOL SYSTEM": ("SOL",),
+    "STARDATE": ("SD",),
+    "SENSORS": ("SEN",),
+    "LIBRARY": ("LIB",),
+    "METRICS": ("MET",),
+    "ENGINEERING": ("ENG",),
+    "TACTICAL": ("TAC",),
+    "COMMUNICATIONS": ("COMMS",),
+    "SCIENCE": ("SCI",),
+}
 
 
-def disemvowel(text: str) -> str:
-    """Drop interior vowels, keeping each word's first and last letter.
-
-    Keeping the last letter matters: ``STATUS`` -> ``STTS`` still reads, while
-    ``STT`` reads as an unrelated abbreviation. A word of three letters or
-    fewer is left alone -- there is nothing to take out of ``SKY`` that leaves
-    it a word.
-    """
-    words = []
-    for word in text.split():
-        if len(word) <= 3:
-            words.append(word)
-            continue
-        body = "".join(character for character in word[1:-1]
-                       if character.upper() not in VOWELS)
-        words.append(word[0] + body + word[-1])
-    return " ".join(words)
-
-
-def initials(text: str) -> str:
-    """First letters of the words: ``PULL REQUESTS`` -> ``PR``.
-
-    A single word keeps its first three letters instead, because one letter is
-    not a label.
-    """
+def computed_forms(text: str) -> Iterator[str]:
+    """The shorter forms of a name not in :data:`SHORT_FORMS`, widest first."""
     words = text.split()
-    if len(words) == 1:
-        return words[0][:3]
-    return "".join(word[0] for word in words if word)
+    for start in range(1, len(words)):
+        yield " ".join(words[start:])
+    last = words[-1] if words else ""
+    if len(last) > 3:
+        yield last[:3]
 
 
 def ladder(text: str) -> Iterator[str]:
     """The candidate labels, widest first, each distinct from the last."""
+    text = text.strip()
+    forms = SHORT_FORMS.get(text.upper())
     seen = set()
-    for candidate in (text, disemvowel(text), initials(text)):
+    for candidate in (text,) + (forms if forms is not None
+                                else tuple(computed_forms(text))):
         candidate = candidate.strip()
         if candidate and candidate not in seen:
             seen.add(candidate)

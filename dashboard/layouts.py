@@ -20,12 +20,10 @@ from .geometry import Rect
 from .palette import (GOLD, LILAC, ORANGE, PERIWINKLE, SAGE, SKY, Color,
                       accent_against)
 from .interaction import Handler, on_click
-from .segments import (Chip, LyingSeam, Painter, Panel, PanelStyle, RailBlock,
-                       UprightSeam)
-from .widgets import (JiraWidget, MoonWidget, OrreryWidget, PillClusterWidget,
-                      PlaceholderWidget,
-                      PullRequestWidget, SkyWidget, SolWidget, StardateWidget,
-                      TelemetryWidget, Widget)
+from .segments import Chip, Painter, Panel, PanelStyle, RailBlock
+from .widgets import (JiraWidget, MoonWidget, OrreryWidget, PullRequestWidget,
+                      SkyWidget, SolWidget, StardateWidget, TelemetryWidget,
+                      Widget)
 
 #: Chrome a panel needs beyond its content: two header rows, the elbow's fillet
 #: row, the footer's fillet row, and the footer bar.
@@ -408,32 +406,33 @@ class AstrometricsLayout(Layout):
 
 
 class ViewscreenLayout(Layout):
-    """A bench for the bracket frames (lcarcat-13d), until it is an ambient
-    screen again.
+    """One enormous clock, and just enough else to be worth glancing at.
 
-    Two moons, one in each orientation of the frame: upright brackets down the
-    sides on the left, lying brackets above and below on the right. The moon is
-    placeholder content -- it is here because it is a picture, which is what a
-    bracket frame is for. Beneath them, in quarters: a 4x4 cluster of free
-    pills (B2, lcarcat-2cc.9.1), unframed because free pills attach to
-    nothing, and a placeholder holding the data cascade's quarter (G1,
-    lcarcat-42a) until it is built.
+    For leaving on a screen across the room. The chronometer takes the upper
+    two thirds at triple pixel width, which is the size that stays readable from
+    further away than any of the other layouts survive. Everything that would
+    make it a working dashboard is deliberately absent: the queue counts live in
+    the panel headers, so a glance says whether anything changed without a list
+    of ticket titles nobody is close enough to read.
+
+    The negative space is the point, and it is left genuinely empty rather than
+    filled -- decoration at this size competes with the one thing meant to carry
+    across a room.
     """
 
     name = "viewscreen"
     display_name = "VIEWSCREEN"
     rail_name = "SCREEN"
-    description = "Shape bench in quarters: framed moons, pill cluster, cascade"
+    description = "Ambient: an oversized clock with sky and queue counts"
     frame_color = PERIWINKLE
 
     def __init__(self) -> None:
         super().__init__()
-        self.upright_moon = MoonWidget()
-        self.lying_moon = MoonWidget()
-        self.pills = PillClusterWidget(columns=4)
-        self.cascade = PlaceholderWidget("data cascade", "lcarcat-42a")
-        self.widgets = [self.upright_moon, self.lying_moon, self.pills,
-                        self.cascade]
+        self.stardate = StardateWidget(pixel_width=3)
+        self.sky = SkyWidget(visible_only=True)
+        self.jira = JiraWidget(title="WORK QUEUE")
+        self.pull_requests = PullRequestWidget(title="PULL REQUESTS")
+        self.widgets = [self.stardate, self.sky, self.jira, self.pull_requests]
 
     def decorative_rail_blocks(self) -> Sequence[RailBlock]:
         return (
@@ -443,18 +442,18 @@ class ViewscreenLayout(Layout):
         )
 
     def place(self, content: Rect) -> List[Placement]:
-        upper, lower = content.split_vertical(0.5, 0.5)
-        upright_rect, lying_rect = upper.split_horizontal(0.5, 0.5)
-        pill_rect, cascade_rect = lower.split_horizontal(0.5, 0.5)
+        upper, bottom = content.take_bottom(max(9, content.height // 3))
+        clock_rect, sky_rect = upper.split_horizontal(0.68, 0.32)
+        jira_rect, pull_rect = bottom.split_horizontal(0.5, 0.5)
+
         return [
-            Placement(self.pills, pill_rect, style=PanelStyle.PLAIN),
-            Placement(self.cascade, cascade_rect, style=PanelStyle.PLAIN),
-            Placement(self.upright_moon, upright_rect,
-                      style=PanelStyle.BRACKET_FRAME_UPRIGHT, color=ORANGE,
-                      seam=UprightSeam.LOWER_ONE_EIGHTH),
-            Placement(self.lying_moon, lying_rect,
-                      style=PanelStyle.BRACKET_FRAME_LYING, color=ORANGE,
-                      seam=LyingSeam.LEFT_ONE_EIGHTH),
+            Placement(self.stardate, clock_rect, rail_width=_rail_for(clock_rect),
+                      color=ORANGE),
+            Placement(self.sky, sky_rect, rail_width=_rail_for(sky_rect), color=SKY),
+            Placement(self.jira, jira_rect, rail_width=_rail_for(jira_rect),
+                      style=PanelStyle.HEADER, color=GOLD),
+            Placement(self.pull_requests, pull_rect, rail_width=_rail_for(pull_rect),
+                      style=PanelStyle.HEADER, color=LILAC),
         ]
 
 
