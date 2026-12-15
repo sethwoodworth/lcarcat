@@ -55,7 +55,7 @@ class Placement:
             style=self.style,
             facing=self.facing,
             rail_width=self.rail_width,
-            chips=chrome.chips,
+            chips=tuple(self.widget.status_chips()) + tuple(chrome.chips),
             rail_blocks=self.rail_blocks or chrome.rail_blocks,
             seam=self.seam,
         )

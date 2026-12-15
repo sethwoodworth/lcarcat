@@ -54,6 +54,13 @@ class PullRequestWidget(Widget):
     def refresh(self) -> None:
         self.queues = github.load(allow_live=self.allow_live)
 
+    def prime(self) -> bool:
+        queues = github.load(allow_live=False)
+        if queues.cached is None:
+            return False
+        self.queues = queues
+        return True
+
     def chrome(self) -> WidgetChrome:
         chips: List[Chip] = []
         queues = self.queues

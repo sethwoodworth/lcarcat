@@ -81,6 +81,11 @@ class Dashboard:
 
     # -- one frame ---------------------------------------------------------
 
+    def prime(self) -> None:
+        """Load each widget's cached data before the first frame. Local only."""
+        for widget in self.layout.all_widgets():
+            widget.prime_from_cache()
+
     def refresh(self, force: bool = False, wait: bool = False) -> None:
         widgets = self.layout.all_widgets()
         for widget in widgets:
@@ -127,6 +132,7 @@ class Dashboard:
             return False
         self.layout = layouts.build(name)
         self.layout.on_navigate = self.switch_layout
+        self.prime()
         self.refresh(force=True)
         return True
 
@@ -345,7 +351,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     except (AttributeError, ValueError):
         pass  # not every platform or thread can take the handler
 
-    dashboard.refresh(force=True, wait=True)
+    # Cache first, then live. An interactive run draws straight away from
+    # whatever is cached and lets the background fetches land in later frames;
+    # waiting for them is only for renders that have no later frame.
+    dashboard.prime()
+    dashboard.refresh(force=True, wait=not interactive)
 
     if arguments.once and not arguments.hold:
         # Inline single frame: no alternate screen, because switching to it and

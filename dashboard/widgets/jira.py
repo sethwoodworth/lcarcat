@@ -61,6 +61,13 @@ class JiraWidget(Widget):
     def refresh(self) -> None:
         self.queue = jira.load(jql=self.jql, allow_live=self.allow_live)
 
+    def prime(self) -> bool:
+        queue = jira.load(jql=self.jql, allow_live=False)
+        if queue.cached is None:
+            return False
+        self.queue = queue
+        return True
+
     def chrome(self) -> WidgetChrome:
         chips: List[Chip] = []
         queue = self.queue

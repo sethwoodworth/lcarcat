@@ -270,6 +270,31 @@ talks to data sources and may be slow; `render` is pure drawing. The loop calls
 them on different schedules, so a slow Jira query cannot stall the clock. A
 failing `refresh` marks that widget, and only that widget, offline.
 
+### Startup: cache first, then live
+
+The first frame never waits for the network. Before it, the dashboard calls each
+widget's `prime()`: a synchronous read of the widget's on-disk cache, which must
+not touch the network or start a process. Jira, pull requests, the moon and the
+sun prime from the caches their sources already write, so they draw last-known
+data with its age chip (`CACHED-4M`). The live fetches start at the same moment
+on background threads and replace that data in a later frame.
+
+A pane with nothing cached shows `ACQUIRING` in its header until its first
+refresh lands; a failed refresh shows `OFFLINE`. Both come from
+`Widget.status_chips()`, which `Placement` puts ahead of the widget's own chips,
+so a widget gets them without asking.
+
+Only renders with no later frame wait for the fetches: `--once`, `--hold` and
+`--frames`, which is what the captures use. For the same reason `render` never
+fetches or computes. A widget with no data yet draws nothing, and its header
+says `ACQUIRING`.
+
+The ephemeris widgets (orrery, sky, moon) refresh in the background too: the
+first pass costs most of a second. `dashboard/sources/ephemeris.py` imports
+astropy on first use, not at import (0.6 s warm, 2 s cold), so a layout or
+bench page without them never loads it. Its two entry points, `_time()` and
+`_location()`, do the import; a new astropy path must go through one of them.
+
 | Name | Shows |
 |------|-------|
 | `jira` | assigned work items, in-flight and blocked ranked above the backlog |

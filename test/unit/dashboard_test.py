@@ -951,5 +951,129 @@ class LayoutSmokeTest(unittest.TestCase):
             widgets.build("no-such-widget")
 
 
+class CacheFirstStartupTest(unittest.TestCase):
+    """The first frame comes from cache; live fetches land later (lcarcat-dd6)."""
+
+    def setUp(self):
+        import tempfile
+        from unittest import mock
+
+        from dashboard.sources import cache
+
+        self.directory = tempfile.TemporaryDirectory()
+        patcher = mock.patch.object(cache, "CACHE_DIR",
+                                    Path(self.directory.name))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        self.addCleanup(self.directory.cleanup)
+
+    def _forbid_network(self):
+        from unittest import mock
+
+        from dashboard.sources import github, jira
+
+        for module in (jira, github):
+            patcher = mock.patch.object(
+                module, "fetch", side_effect=AssertionError("prime went live"))
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_prime_reads_cache_without_going_live(self):
+        from dashboard.sources import cache, github, jira
+        from dashboard.widgets import JiraWidget, PullRequestWidget
+
+        self._forbid_network()
+        cache.write(jira.CACHE_NAME, {"jql": jira.DEFAULT_JQL, "items": [
+            {"key": "OPS-1", "summary": "Cached item", "status": "In Progress"}]})
+        cache.write(github.CACHE_NAME, {"mine": [], "awaiting_my_review": []})
+
+        work = JiraWidget()
+        work.prime_from_cache()
+        self.assertFalse(work.acquiring)
+        self.assertEqual([item.key for item in work.queue.items], ["OPS-1"])
+        self.assertIn("CACHED-", work.chrome().chips[0].label)
+
+        pulls = PullRequestWidget()
+        pulls.prime_from_cache()
+        self.assertFalse(pulls.acquiring)
+
+    def test_empty_cache_leaves_the_pane_acquiring(self):
+        from dashboard.widgets import JiraWidget
+
+        self._forbid_network()
+        work = JiraWidget()
+        work.prime_from_cache()
+        self.assertTrue(work.acquiring)
+        self.assertIsNone(work.queue)
+        self.assertEqual([chip.label for chip in work.status_chips()],
+                         ["ACQUIRING"])
+
+    def test_acquiring_ends_when_a_refresh_lands(self):
+        from dashboard.widgets.base import Widget
+
+        widget = Widget()
+        self.assertTrue(widget.acquiring)
+        widget.refresh_if_due()
+        self.assertFalse(widget.acquiring)
+        self.assertEqual(widget.status_chips(), [])
+
+    def test_placement_puts_status_chips_in_the_header(self):
+        from dashboard.layouts import Placement
+        from dashboard.widgets import JiraWidget
+
+        seen = {}
+        work = JiraWidget()
+
+        class Spy:
+            def __init__(self, **kwargs):
+                seen.update(kwargs)
+
+            def draw(self, painter):
+                return None
+
+        from unittest import mock
+        with mock.patch("dashboard.layouts.Panel", Spy):
+            Placement(work, Rect(0, 0, 40, 10)).draw(painter=None)
+        self.assertEqual(seen["chips"][0].label, "ACQUIRING")
+
+    def test_interactive_start_does_not_wait_for_fetches(self):
+        from unittest import mock
+
+        from dashboard import app
+
+        calls = []
+        with mock.patch.object(app.Dashboard, "refresh",
+                               lambda self, force=False, wait=False:
+                               calls.append(wait)), \
+                mock.patch.object(app.Dashboard, "run", lambda *a, **k: None), \
+                mock.patch.object(app, "probe_cell_size",
+                                  return_value=app.CellSize(19, 38)):
+            app.main(["--layout", "operations"])
+            app.main(["--layout", "operations", "--frames", "1"])
+        self.assertEqual(calls, [False, True])
+
+    def test_importing_layouts_does_not_load_astropy(self):
+        import subprocess
+
+        root = str(Path(__file__).resolve().parent.parent.parent)
+        completed = subprocess.run(
+            [sys.executable, "-c",
+             "import sys; sys.path.insert(0, %r); import dashboard.layouts; "
+             "print('astropy' in sys.modules)" % root],
+            capture_output=True, text=True, check=True)
+        self.assertEqual(completed.stdout.strip(), "False")
+
+    def test_empty_ephemeris_widgets_do_not_compute_in_render(self):
+        from unittest import mock
+
+        from dashboard.widgets import OrreryWidget, SkyWidget
+
+        for widget in (OrreryWidget(), SkyWidget()):
+            self.assertTrue(widget.refresh_in_background)
+            with mock.patch.object(type(widget), "refresh",
+                                   side_effect=AssertionError("render computed")):
+                widget.render(painter=mock.Mock(), rect=Rect(0, 0, 40, 20))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

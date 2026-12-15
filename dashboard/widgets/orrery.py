@@ -56,6 +56,9 @@ class OrreryWidget(Widget):
     """Top-down plot of the planets on their orbits."""
 
     refresh_interval = 60.0
+    #: The first ephemeris pass costs most of a second (and the astropy import
+    #: on top of it), which is too long to hold the first frame for.
+    refresh_in_background = True
 
     def __init__(
         self,
@@ -242,7 +245,7 @@ class OrreryWidget(Widget):
         if not rect or rect.width < 12 or rect.height < 7:
             return
         if not self.positions:
-            self.refresh()
+            return  # first refresh still out; the header says ACQUIRING
 
         # The key takes a strip along the bottom; the plot takes what is left.
         # Both are the pane's full width, so the centred key stands on the
@@ -293,6 +296,7 @@ class SkyWidget(Widget):
     """What is above the horizon, and where to look for it."""
 
     refresh_interval = 60.0
+    refresh_in_background = True
 
     def __init__(
         self,
@@ -334,7 +338,7 @@ class SkyWidget(Widget):
         if not rect:
             return
         if self.sun is None:
-            self.refresh()
+            return  # first refresh still out; the header says ACQUIRING
 
         rows: List[Tuple[str, ephemeris.SkyPosition]] = []
         if self.include_sun and self.sun:
@@ -393,6 +397,15 @@ class MoonWidget(FramedImageWidget):
         if self.use_nasa_image:
             self.frame = dialamoon.load()
 
+    def prime(self) -> bool:
+        if not self.use_nasa_image:
+            return False
+        frame = dialamoon.load(allow_live=False)
+        if frame is None:
+            return False
+        self.frame = frame
+        return True
+
     def image_source(self):
         return self.frame.image_path if self.frame else None
 
@@ -412,11 +425,6 @@ class MoonWidget(FramedImageWidget):
             # a computed approximation and the header should admit it.
             chips.append(Chip("COMPUTED", DIM_VIOLET, ChipStyle.COLOR))
         return WidgetChrome(title=self.title, color=self.color, chips=tuple(chips))
-
-    def render(self, painter: Painter, rect: Rect) -> None:
-        if self.state is None and self.frame is None:
-            self.refresh()
-        super().render(painter, rect)
 
     def readouts(self) -> List[Tuple[str, str, Color]]:
         """NASA's numbers when they are available, the computed ones otherwise."""

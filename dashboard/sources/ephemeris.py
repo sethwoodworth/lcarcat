@@ -42,19 +42,40 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Dict, List, Optional, Sequence, Tuple
 
-import astropy.units as units
-from astropy.coordinates import (AltAz, CartesianRepresentation, EarthLocation,
-                                 GCRS, GeocentricTrueEcliptic,
-                                 HeliocentricTrueEcliptic, SkyCoord, get_body)
-from astropy.time import Time
-from astropy.utils import iers
+# astropy is imported on first use, not here. It costs 0.6 s warm and 2 s cold,
+# and importing this module is how every layout gets its widgets -- including
+# the ones with no orrery, and the bench pages, which should not pay for it.
+# Every astropy path starts at _time() or _location(), so those two call
+# _load_astropy(), which binds the names below as module globals.
+units = AltAz = CartesianRepresentation = EarthLocation = None  # type: ignore
+GCRS = GeocentricTrueEcliptic = HeliocentricTrueEcliptic = None  # type: ignore
+SkyCoord = get_body = Time = None  # type: ignore
+_ASTROPY_LOADED = False
 
-# Earth-orientation corrections are downloaded on demand by default, which makes
-# the first query depend on the network and can stall a dashboard's startup.
-# The bundled table is accurate to far better than anything shown here -- these
-# are readouts to the arcminute and a plot a few hundred pixels wide -- so the
-# download is switched off and astropy falls back to what ships with it.
-iers.conf.auto_download = False
+
+def _load_astropy() -> None:
+    global units, AltAz, CartesianRepresentation, EarthLocation, GCRS
+    global GeocentricTrueEcliptic, HeliocentricTrueEcliptic, SkyCoord
+    global get_body, Time, _ASTROPY_LOADED
+    if _ASTROPY_LOADED:
+        return
+    import astropy.units as units
+    from astropy.coordinates import (AltAz, CartesianRepresentation,
+                                     EarthLocation, GCRS,
+                                     GeocentricTrueEcliptic,
+                                     HeliocentricTrueEcliptic, SkyCoord,
+                                     get_body)
+    from astropy.time import Time
+    from astropy.utils import iers
+
+    # Earth-orientation corrections are downloaded on demand by default, which
+    # makes the first query depend on the network and can stall a dashboard's
+    # startup. The bundled table is accurate to far better than anything shown
+    # here -- readouts to the arcminute and a plot a few hundred pixels wide --
+    # so the download is switched off and astropy falls back to what ships
+    # with it.
+    iers.conf.auto_download = False
+    _ASTROPY_LOADED = True
 
 J2000 = 2451545.0
 DAYS_PER_CENTURY = 36525.0
@@ -341,10 +362,12 @@ def minor_planet_ecliptic(name: str, jd: float) -> Tuple[float, float, float]:
 
 
 def _time(jd: float) -> Time:
+    _load_astropy()
     return Time(jd, format="jd", scale="utc")
 
 
 def _location(observer: Observer) -> EarthLocation:
+    _load_astropy()
     return EarthLocation(lat=observer.latitude * units.deg,
                          lon=observer.longitude * units.deg)
 

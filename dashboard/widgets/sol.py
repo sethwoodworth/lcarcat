@@ -48,6 +48,13 @@ class SolWidget(FramedImageWidget):
         self.conditions = solar.load(channel=self.channel,
                                      allow_live=self.allow_live)
 
+    def prime(self) -> bool:
+        conditions = solar.load(channel=self.channel, allow_live=False)
+        if conditions is None:
+            return False
+        self.conditions = conditions
+        return True
+
     def image_source(self) -> Optional[Path]:
         return self.conditions.image_path if self.conditions else None
 

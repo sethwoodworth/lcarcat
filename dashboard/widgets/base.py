@@ -57,11 +57,32 @@ class Widget:
         self._error: Optional[str] = None
         self._refreshing = False
         self._refresh_lock = threading.Lock()
+        #: Whether anything has been shown yet: a cache primed it, or a refresh
+        #: finished. Until then the pane is acquiring rather than empty.
+        self._has_data = False
 
     # -- data -------------------------------------------------------------
 
     def refresh(self) -> None:
         """Fetch whatever this widget displays. Default: nothing to fetch."""
+
+    def prime(self) -> bool:
+        """Load last-known data from local cache only. Returns whether it found any.
+
+        Called once, synchronously, before the first frame, so the first frame
+        shows yesterday's answer with its age instead of an empty pane while the
+        live fetch runs. It must never touch the network or spawn a process --
+        that is what ``refresh`` is for. Default: nothing cached.
+        """
+        return False
+
+    def prime_from_cache(self) -> None:
+        """Run :meth:`prime`, swallowing failures: a bad cache is no cache."""
+        try:
+            if self.prime():
+                self._has_data = True
+        except Exception:  # noqa: BLE001 - the live refresh will try again
+            pass
 
     def refresh_if_due(self, now: Optional[float] = None) -> bool:
         """Refresh when the interval has elapsed. Returns whether it ran.
@@ -97,6 +118,7 @@ class Widget:
         try:
             self.refresh()
             self._error = None
+            self._has_data = True
         except Exception as failure:  # noqa: BLE001 - a pane must not kill the frame
             self._error = str(failure) or failure.__class__.__name__
         finally:
@@ -121,6 +143,11 @@ class Widget:
     def error(self) -> Optional[str]:
         return self._error
 
+    @property
+    def acquiring(self) -> bool:
+        """No data yet, and no failure either: the first fetch is still out."""
+        return not self._has_data and self._error is None
+
     # -- drawing ----------------------------------------------------------
 
     def chrome(self) -> WidgetChrome:
@@ -134,10 +161,16 @@ class Widget:
     # -- helpers for subclasses -------------------------------------------
 
     def status_chips(self) -> List[Chip]:
-        """Chips describing this widget's data state, for its panel header."""
-        from ..palette import RED_ALERT
+        """Chips describing this widget's data state, for its panel header.
+
+        :class:`~dashboard.layouts.Placement` puts these ahead of the widget's own
+        chips, so no widget has to remember to.
+        """
+        from ..palette import GOLD, RED_ALERT
         from ..segments import ChipStyle
 
         if self._error:
             return [Chip("OFFLINE", RED_ALERT, ChipStyle.COLOR)]
+        if self.acquiring:
+            return [Chip("ACQUIRING", GOLD, ChipStyle.COLOR)]
         return []
