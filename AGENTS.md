@@ -24,6 +24,7 @@ Load only the docs relevant to your task:
 | nvim split / pane-edge model (lcarcat-05h epic, `generate/mockup_edges.py`) | `docs/pane-edge-design-plan.md`, then `docs/nvim-chrome.md` |
 | beads sync between machines, setting up `bd` on a new machine, upgrading `bd` | `docs/beads-sync.md` |
 | clickable regions, mouse input, terminal modes | `docs/dashboard.md` — "Interaction" |
+| the bench (`--bench`): pages per shape and per widget on fixture data, adding a page | `docs/dashboard.md` — "The bench" (`dashboard/bench/`) |
 | live-reloading a demo or layout in a kitty split while iterating on a shape | `docs/dashboard.md` — "Iterating on a shape" (`dashboard/tools/live_preview.py`) |
 | seams between segments — whole black cells, or block-element glyphs | `docs/lcars-design.md` — "seam" (the rules); `docs/dashboard.md` — "Glyph seams" (the code) |
 | screenshotting the user's own kitty (not the headless harness) | `docs/test-harness.md` — "Photographing the user's own kitty instead": check focus first |

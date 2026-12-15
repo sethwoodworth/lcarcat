@@ -1075,5 +1075,101 @@ class CacheFirstStartupTest(unittest.TestCase):
                 widget.render(painter=mock.Mock(), rect=Rect(0, 0, 40, 20))
 
 
+class BenchTest(unittest.TestCase):
+    """The bench: its own registry, navigation and index (lcarcat-nx5.1)."""
+
+    def test_every_page_composes_at_the_bench_sizes(self):
+        import io
+        import os
+
+        from dashboard import bench
+        from dashboard.app import Dashboard
+        from dashboard.assets import CellSize
+
+        for columns, rows in ((80, 24), (120, 40), (181, 57)):
+            os.environ["COLUMNS"], os.environ["LINES"] = str(columns), str(rows)
+            for name in bench.names():
+                page = bench.build(name)
+                page.on_navigate = lambda chosen: True
+                dashboard = Dashboard(page, stream=io.StringIO(),
+                                      cell_size=CellSize(19, 38),
+                                      allow_images=False)
+                dashboard.prime()
+                dashboard.refresh(force=True)
+                self.assertTrue(dashboard.compose(), "%s at %dx%d"
+                                % (name, columns, rows))
+
+    def test_rail_lists_the_index_and_the_pages_of_this_group(self):
+        from dashboard import bench
+
+        frames = bench.build("frames")
+        self.assertEqual(frames.navigation_names(),
+                         ["index", "frames", "pills", "joins", "data", "type"])
+        self.assertEqual(bench.build("moon").navigation_names()[:2],
+                         ["index", "orrery"])
+        self.assertEqual(bench.build("index").navigation_names(), ["index"])
+
+    def test_index_has_a_pill_for_every_page(self):
+        from dashboard import bench
+
+        index = bench.build("index")
+        labels = [label for cluster in index.clusters.values()
+                  for label in cluster.labels]
+        self.assertEqual(len(labels), len(bench.names()) - 1)
+        self.assertIn("PULL REQUESTS", index.clusters[bench.WIDGETS].labels)
+
+    def test_index_pill_navigates_to_its_page(self):
+        import io
+
+        from dashboard import bench
+        from dashboard.app import Dashboard
+        from dashboard.assets import CellSize
+
+        index = bench.build("index")
+        dashboard = Dashboard(index, stream=io.StringIO(),
+                              cell_size=CellSize(19, 38), allow_images=False)
+        index.on_navigate = dashboard.switch_layout
+        index.clusters[bench.WIDGETS].select("PULL REQUESTS")
+        self.assertEqual(dashboard.layout.name, "pull-requests")
+        self.assertIsInstance(dashboard.layout, bench.BenchPage)
+
+    def test_digit_keys_follow_the_bench_rail(self):
+        import io
+
+        from dashboard import bench
+        from dashboard.app import Dashboard
+        from dashboard.assets import CellSize
+
+        page = bench.build("pills")
+        dashboard = Dashboard(page, stream=io.StringIO(),
+                              cell_size=CellSize(19, 38), allow_images=False)
+        page.on_navigate = dashboard.switch_layout
+
+        class Key(str):
+            code = None
+
+        self.assertTrue(dashboard.handle_key(Key("4")))
+        self.assertEqual(dashboard.layout.name, "joins")
+        self.assertTrue(dashboard.handle_key(Key("1")))
+        self.assertEqual(dashboard.layout.name, "index")
+
+    def test_unknown_bench_page_is_a_usage_error(self):
+        import contextlib
+        import io
+
+        from dashboard import app
+
+        with contextlib.redirect_stderr(io.StringIO()) as errors:
+            self.assertEqual(app.main(["--bench", "no-such-page"]), 2)
+        self.assertIn("no-such-page", errors.getvalue())
+
+    def test_pill_cluster_without_on_select_still_toggles(self):
+        from dashboard.widgets import PillClusterWidget
+
+        cluster = PillClusterWidget(labels=("A", "B"))
+        cluster.select("A")
+        self.assertEqual(cluster.lit, {"A"})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Callable, Dict, List, Optional, Sequence
+from typing import Callable, Dict, List, Mapping, Optional, Sequence
 
 from .geometry import Rect
 from .palette import (GOLD, LILAC, ORANGE, PERIWINKLE, SAGE, SKY, Color,
@@ -135,9 +135,10 @@ class Layout:
         still reads as "you are here".
         """
         navigate = self.on_navigate
+        registry = self.navigation_registry()
         blocks: List[RailBlock] = []
-        for name in names():
-            layout = LAYOUTS[name]
+        for name in self.navigation_names():
+            layout = registry[name]
             current = name == self.name
             blocks.append(RailBlock(
                 label=layout.rail_name,
@@ -147,6 +148,17 @@ class Layout:
                         else on_click(lambda chosen=name: navigate(chosen))),
             ))
         return tuple(blocks)
+
+    def navigation_registry(self) -> Mapping[str, Callable[[], "Layout"]]:
+        """Where the names this layout navigates to are built. The dashboard
+        switches through it, so a set of screens other than the layouts -- the
+        bench -- navigates among its own pages without the app knowing."""
+        return LAYOUTS
+
+    def navigation_names(self) -> List[str]:
+        """The names on the navigation rail, in rail order. Digit keys index
+        this same list, so the keyboard and the mouse address the same thing."""
+        return names()
 
     def frame_chips(self) -> Sequence[Chip]:
         # The frame's title already carries the layout's name; a chip repeating

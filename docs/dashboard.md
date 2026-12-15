@@ -462,6 +462,47 @@ squares the corner.
 
 ---
 
+## The bench
+
+`--bench` opens a separate set of screens: one page per shape and per widget,
+drawn by the same loop as the layouts. It is where a new shape is seen first,
+and where a widget can be seen in panel styles and sizes that no layout uses.
+
+```
+dashboard/run.sh --bench            # the index
+dashboard/run.sh --bench frames     # one page
+```
+
+- **The index** is a pill cluster in two groups, SHAPES and WIDGETS: one pill
+  per page, and clicking a pill opens that page.
+- **The rail** on a page lists INDEX and the pages in the same group, with the
+  current page lit. Digit keys follow the rail's order. The rail is drawn the
+  same way without input, so live preview and captures still show where the
+  page sits, but nothing can be clicked.
+- **Fixture data only.** No page touches the network, so the bench starts at
+  once and draws the same frame every run. That is what lets captures at 80x24,
+  120x40 and 181x57 be compared from one run to the next.
+- **Planned pages** are placeholders naming the bead that will build them, so
+  the index shows the whole bench from the start.
+
+The code is `dashboard/bench/`. A page is a `BenchPage`, which is a `Layout`
+whose `navigation_registry()` and `navigation_names()` point at the bench's
+`PAGES` registry rather than at `LAYOUTS`. The app switches screens through
+whatever the current screen names, so it never needs to know which set it is in.
+Building a planned page means replacing its `planned(...)` entry in `PAGES` with
+a class.
+
+**Rule for new shapes:** every lcarcat-2cc.9 shape gets a bench page or a section
+of one, as well as its first real user in a layout.
+
+Capture a bench page with `bash test/captures/dashboard.sh bench/PAGE`.
+`bench/index` is included in the default set.
+
+To capture at a fixed size, add `--size COLUMNSxROWS`. The harness's default
+headless window is 1600x1000 px, which is about 123x38 cells. A `--size` larger
+than the window scrolls the frame, which looks like a layout bug but isn't. For
+120x40 and 181x57, launch with `LCARCAT_SWAY_SIZE=2400x1600` (200x60 cells).
+
 ## Iterating on a shape
 
 `dashboard/tools/live_preview.py` runs a demo, or the dashboard itself, and
@@ -472,6 +513,8 @@ uv run --with pillow --with astropy --with blessed python -m dashboard.tools.liv
     dashboard.tools.pill_grid_demo
 uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
     dashboard.app --layout viewscreen
+uv run --with pillow --with astropy --with blessed python -m dashboard.tools.live_preview \
+    dashboard.app --bench pills
 ```
 
 - **How it restarts.** It interrupts the running copy, which leaves the

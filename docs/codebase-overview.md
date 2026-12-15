@@ -30,6 +30,7 @@ lcarcat/
 │   ├── canvas.py               — absolutely-positioned cell grid + ANSI serialiser
 │   ├── segments.py             — reusable LCARS pieces: bar, elbow, cap, chip, rail, panel
 │   ├── widgets/                — what fills a panel (jira, pull requests, orrery, sky, …)
+│   ├── bench/                  — `--bench`: a page per shape and per widget, fixture data
 │   ├── sources/                — Jira, GitHub, ephemeris, system telemetry
 │   └── layouts.py              — named arrangements of widgets into panels
 ├── generate/
@@ -119,6 +120,7 @@ corner-top-left-9999ff-background000000-3x2cells-19x38pixels.png
 | Work on the LCARS dashboard, or reuse its segment library | [`docs/dashboard.md`](dashboard.md) |
 | Put a title, chip or rail block in a bar | [`docs/lcars-design.md`](lcars-design.md) for the rules, [`docs/dashboard.md`](dashboard.md) for the drawing |
 | Make something clickable, or read the mouse | [`docs/dashboard.md`](dashboard.md) — "Interaction" |
+| See a shape or widget on the bench (`--bench`), or add a bench page | [`docs/dashboard.md`](dashboard.md#the-bench) — `dashboard/bench/` |
 | Live-reload a demo or layout in a kitty split while iterating on a shape | [`docs/dashboard.md`](dashboard.md#iterating-on-a-shape) — `dashboard/tools/live_preview.py` |
 | Separate segments with a seam: a whole black cell, or a block-element glyph | [`docs/lcars-design.md`](lcars-design.md#seam) for the rules, [`docs/dashboard.md`](dashboard.md) — "Glyph seams" for the code |
 | Screenshot the user's own kitty rather than the headless harness | [`docs/test-harness.md`](test-harness.md) — "Photographing the user's own kitty instead": check focus first |

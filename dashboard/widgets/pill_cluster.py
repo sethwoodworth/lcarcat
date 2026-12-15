@@ -7,7 +7,7 @@ What they say is still open (lcarcat-42a); until then they carry code numbers.
 """
 from __future__ import annotations
 
-from typing import Optional, Sequence, Set
+from typing import Callable, Optional, Sequence, Set
 
 from ..geometry import Rect
 from ..interaction import on_click
@@ -27,7 +27,8 @@ class PillClusterWidget(Widget):
 
     def __init__(self, labels: Sequence[str] = CODE_NUMBERS, columns: int = 4,
                  title: str = "", color: Optional[Color] = None,
-                 lit_color: Color = ORANGE, label_blocks: bool = True) -> None:
+                 lit_color: Color = ORANGE, label_blocks: bool = True,
+                 on_select: Optional[Callable[[str], object]] = None) -> None:
         super().__init__(title=title, color=color or accent(0))
         self.labels = tuple(labels)
         self.columns = columns
@@ -35,6 +36,9 @@ class PillClusterWidget(Widget):
         #: Set labels in pill-height block letters rather than one cell row.
         self.label_blocks = label_blocks
         self.lit: Set[str] = set()
+        #: Called with a pill's label when it is clicked, in place of lighting
+        #: it: the pills become a menu.
+        self.on_select = on_select
 
     def rows_needed(self) -> int:
         """Cell rows the whole grid takes, so a layout can size its rect."""
@@ -44,10 +48,16 @@ class PillClusterWidget(Widget):
     def toggle(self, label: str) -> None:
         self.lit ^= {label}
 
+    def select(self, label: str) -> None:
+        if self.on_select is not None:
+            self.on_select(label)
+        else:
+            self.toggle(label)
+
     def render(self, painter: Painter, rect: Rect) -> None:
         pills = [Pill(label,
                       self.lit_color if label in self.lit else accent(index),
-                      on_click(lambda label=label: self.toggle(label)))
+                      on_click(lambda label=label: self.select(label)))
                  for index, label in enumerate(self.labels)]
         draw_pill_grid(painter, rect, pills, self.columns,
                        label_blocks=self.label_blocks)

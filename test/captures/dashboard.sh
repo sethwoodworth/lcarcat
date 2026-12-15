@@ -9,7 +9,7 @@
 #
 # Runs each layout with --frames 1 so the dashboard paints once and exits,
 # leaving the frame on screen for the snapshot. Pass a layout name to capture
-# just that one.
+# just that one, or bench/PAGE for a bench page (bench/index is in the default set).
 #
 #   bash test/captures/dashboard.sh                 # every layout
 #   bash test/captures/dashboard.sh bridge          # one layout
@@ -24,7 +24,7 @@ export LCARCAT_SHOT_DIR="$SHOT_DIR"
 
 LAYOUTS=("$@")
 if [ ${#LAYOUTS[@]} -eq 0 ]; then
-  LAYOUTS=(bridge operations astrometrics stellar-cartography viewscreen)
+  LAYOUTS=(bridge operations astrometrics stellar-cartography viewscreen bench/index)
 fi
 
 mkdir -p "$SHOT_DIR"
@@ -42,11 +42,17 @@ for layout in "${LAYOUTS[@]}"; do
   # — including the outer frame's header bar — into scrollback before the capture
   # runs. --hold paints once and then waits, so what is captured is what a
   # running dashboard actually looks like.
-  "$H" send-text "$REPO/dashboard/run.sh --layout $layout --frames 1 --hold"$'\n'
+  # A name of the form bench/PAGE captures a bench page instead of a layout.
+  if [[ "$layout" == bench/* ]]; then
+    args="--bench ${layout#bench/}"; shot="bench-${layout#bench/}"
+  else
+    args="--layout $layout"; shot="layout-$layout"
+  fi
+  "$H" send-text "$REPO/dashboard/run.sh $args --frames 1 --hold"$'\n'
   # The first run of a layout generates any curve PNGs it needs, which is slower
   # than the redraw; give it room before capturing.
   sleep 4
-  "$H" snapshot "layout-$layout"
+  "$H" snapshot "$shot"
   # Ctrl-C leaves the alternate screen and restores the shell for the next layout.
   "$H" send-text $'\x03'
   sleep 1

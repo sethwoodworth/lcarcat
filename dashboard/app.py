@@ -18,7 +18,7 @@ import sys
 import time
 from typing import List, Optional, TextIO
 
-from . import layouts
+from . import bench, layouts
 from .assets import AssetLibrary, CellSize, probe_cell_size
 from .canvas import (Canvas, enter_full_screen, frame, leave_full_screen,
                      restore)
@@ -130,7 +130,7 @@ class Dashboard:
         """
         if name == self.layout.name:
             return False
-        self.layout = layouts.build(name)
+        self.layout = self.layout.navigation_registry()[name]()
         self.layout.on_navigate = self.switch_layout
         self.prime()
         self.refresh(force=True)
@@ -225,8 +225,9 @@ class Dashboard:
     def handle_key(self, key) -> bool:
         """Keyboard shortcuts. Returns whether to redraw immediately.
 
-        Digits select a layout by position, matching the order the navigation
-        rail draws them, so the keyboard and the mouse address the same list.
+        Digits select a screen by position in the current layout's navigation
+        list -- the order its rail draws them -- so the keyboard and the mouse
+        address the same list, in the layouts and on the bench alike.
         """
         if key in ("q", "Q") or key.code == 3:  # 3 is ^C under cbreak
             self.running = False
@@ -236,7 +237,7 @@ class Dashboard:
             return True
         if str(key).isdigit():
             index = int(str(key)) - 1
-            names = layouts.names()
+            names = self.layout.navigation_names()
             if 0 <= index < len(names):
                 return self.switch_layout(names[index])
         return False
@@ -261,6 +262,12 @@ def build_parser() -> argparse.ArgumentParser:
         "-l", "--layout", default=os.environ.get("LCARCAT_LAYOUT", layouts.DEFAULT_LAYOUT),
         choices=layouts.names(),
         help="which arrangement to draw (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--bench", nargs="?", const=bench.INDEX, default=None, metavar="PAGE",
+        help="open the shape and widget bench instead of a layout: fixture "
+             "data, no network. With no PAGE, its index (pages: %s)"
+             % ", ".join(bench.names()),
     )
     parser.add_argument(
         "-i", "--interval", type=float, default=1.0,
@@ -330,7 +337,14 @@ def main(argv: Optional[List[str]] = None) -> int:
             print("--size wants COLUMNSxROWS, for example 200x50", file=sys.stderr)
             return 2
 
-    layout = layouts.build(arguments.layout)
+    if arguments.bench is not None:
+        try:
+            layout = bench.build(arguments.bench)
+        except KeyError as unknown:
+            print(unknown.args[0], file=sys.stderr)
+            return 2
+    else:
+        layout = layouts.build(arguments.layout)
 
     if arguments.offline:
         for widget in layout.all_widgets():
