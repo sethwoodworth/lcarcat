@@ -226,7 +226,9 @@ class Canvas:
 
         Every placeholder cell is left black. The elbow and cap PNGs are transparent
         outside their curve, so the cell background is what shows through the cut-out
-        -- and that has to be the LCARS void, not a color.
+        -- and that has to be the LCARS void, not a color. The one exception is an
+        image sitting ON another shape: ``background`` puts that shape's colour
+        behind the cut-out instead (a progress pill's fill cap on its track).
 
         There is deliberately no "blend the abutting column into the bar" option.
         An earlier version painted the image's edge column with the bar's color to

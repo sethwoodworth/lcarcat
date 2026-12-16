@@ -114,6 +114,14 @@ design laws so callers cannot break them: bars meet stems only through two-sided
 elbows, caps appear only where a bar terminates, and at least two bar-color
 columns precede every cap.
 
+**What shows behind an image.** Elbow, cap and foot PNGs are transparent
+outside their curve, so the cell background shows through the cut-out.
+`Canvas.place_image` leaves those cells black by default, which is the LCARS
+void. Its `background=` puts a colour there instead, so a cap can sit on a
+coloured run without black notches; the progress pill's fill end does this,
+over the track. Elbows take `corner_background` in the generator for the same
+purpose.
+
 | Segment | What it is | Cells or image |
 |---------|-----------|----------------|
 | `Bar` | a horizontal accent band with terminators and chips | cells + 2 images |
@@ -704,6 +712,11 @@ The split is the usual one for this repo: anything with a computable answer is a
 unit test, and anything whose answer is "does this look right" is a capture
 evaluated by eye (or by the `visual-inspector` subagent). Screenshots land in
 `test/screenshots/dashboard/` and `test/screenshots/tab_bar/`.
+
+A check of cap corners, seams or anything else a pixel or two wide needs zoomed
+crops. Ask the `visual-inspector` for them by name (`test/crop_grid.py`, which
+takes cell coordinates and a zoom factor). From the full image it reports that a
+one-pixel black notch could be missed, and it is right.
 
 `--size COLUMNSxROWS` renders at a fixed geometry without resizing a window, and
 `--frames N` exits after N frames, which is what the capture scripts use.
