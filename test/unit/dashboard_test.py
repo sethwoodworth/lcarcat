@@ -1156,6 +1156,97 @@ class ChipLayoutTest(unittest.TestCase):
                 self.assertIn("." + "#" * chip.width, pattern)
 
 
+class SegmentedBarTest(unittest.TestCase):
+    """C2: unlabelled segments laid out from the elbow end, seams between."""
+
+    BAR = 40
+
+    def _draw(self, segments, title=None, mirrored=False, seam=None):
+        import io
+
+        from dashboard.assets import AssetLibrary, CellSize
+        from dashboard.canvas import Canvas
+        from dashboard.images import ImageTransmitter
+        from dashboard.palette import PERIWINKLE
+        from dashboard.segments import Bar, End, Painter
+
+        canvas = Canvas(self.BAR, 2)
+        painter = Painter(canvas, AssetLibrary(CellSize(19, 38)),
+                          ImageTransmitter(io.StringIO()), images_enabled=False)
+        ends = (End.CAP, End.ELBOW) if mirrored else (End.FLAT, End.CAP)
+        Bar(rect=Rect(0, 0, self.BAR, 2), color=PERIWINKLE, rows=2,
+            left_end=ends[0], right_end=ends[1], segments=segments,
+            seam=seam, title=title, title_blocks=False).draw(painter)
+        return canvas
+
+    def _colors(self, canvas, row=0):
+        from dashboard.palette import GOLD, PERIWINKLE, SAGE
+
+        names = {PERIWINKLE: "-", GOLD: "G", SAGE: "S"}
+        out = []
+        for x in range(self.BAR):
+            cell = canvas.cell(x, row)
+            out.append("C" if cell.image_id is not None
+                       else names.get(cell.background, "?"))
+        return "".join(out)
+
+    def test_segments_run_out_from_the_elbow_with_a_seam_after_each(self):
+        from dashboard.palette import GOLD, SAGE
+        from dashboard.segments import Segment
+
+        canvas = self._draw((Segment(3), Segment(2, GOLD), Segment(4, SAGE)))
+        for row in (0, 1):
+            self.assertTrue(self._colors(canvas, row).startswith("---GGSSSS-"))
+            # The default quarter seam is start-inked: it sits in the first
+            # column past each boundary, black on that column's colour.
+            seams = [x for x in range(self.BAR)
+                     if canvas.cell(x, row).char == "\u258e"]
+            self.assertEqual(seams, [3, 5, 9])
+
+    def test_no_seam_at_the_elbow(self):
+        from dashboard.palette import GOLD
+        from dashboard.segments import Segment
+
+        canvas = self._draw((Segment(2, GOLD),))
+        self.assertNotEqual(canvas.cell(0, 0).char, "\u258e")
+
+    def test_a_full_seam_is_a_whole_black_column(self):
+        from dashboard.palette import GOLD
+        from dashboard.segments import LyingSeam, Segment
+
+        canvas = self._draw((Segment(2), Segment(2, GOLD)), seam=LyingSeam.FULL)
+        # FULL is not start-inked, so it lands in the last column before each
+        # boundary.
+        self.assertEqual([x for x in range(self.BAR)
+                          if canvas.cell(x, 0).char == "\u2588"], [1, 3])
+
+    def test_a_mirrored_bar_runs_its_segments_leftward(self):
+        from dashboard.palette import GOLD, SAGE
+        from dashboard.segments import Segment
+
+        canvas = self._draw((Segment(3), Segment(2, GOLD), Segment(4, SAGE)),
+                            mirrored=True)
+        self.assertTrue(self._colors(canvas).rstrip("C").endswith("-SSSSGG---"))
+
+    def test_segments_leave_the_title_its_place_and_drop_from_the_cap_end(self):
+        from dashboard.palette import GOLD, SAGE
+        from dashboard.segments import SEGMENT_CLEARANCE, Segment
+
+        canvas = self._draw((Segment(10, GOLD), Segment(20, SAGE)),
+                            title="SENSORS")
+        colors = self._colors(canvas)
+        self.assertIn("G" * 10, colors)
+        self.assertNotIn("S", colors, "a segment that would reach the title is dropped")
+        title_start = "".join(canvas.cell(x, 1).char for x in range(self.BAR)).index("SENSORS")
+        self.assertLessEqual(10 + 1 + SEGMENT_CLEARANCE, title_start)
+
+    def test_segment_run_keeps_the_ones_nearest_the_elbow(self):
+        from dashboard.segments import Segment, segment_run
+
+        run = segment_run((Segment(4), Segment(4), Segment(4)), 12)
+        self.assertEqual(len(run), 2)
+
+
 class InteractionTest(unittest.TestCase):
     """The hit map and the mouse decoding, which have no visual surface."""
 

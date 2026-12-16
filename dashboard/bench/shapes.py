@@ -15,7 +15,8 @@ from ..layouts import Placement, _rail_for
 from ..palette import (DIM_VIOLET, GOLD, LILAC, ORANGE, PERIWINKLE,
                        SAGE, SKY, TEXT, accent)
 from ..segments import (Chip, ChipStyle, ColumnForm, LyingSeam, Painter,
-                        Panel, PanelStyle, Pill, RailBlock, UprightSeam,
+                        Panel, PanelStyle, Pill, RailBlock, Segment,
+                        UprightSeam,
                         draw_bracket, draw_button_column, draw_lying_bracket,
                         draw_meter, draw_pill, draw_pill_grid,
                         draw_progress_pill, draw_rail, draw_sparkline)
@@ -43,7 +44,7 @@ class FramesPage(ShapesPage):
     name = "frames"
     display_name = "FRAMES"
     rail_name = "FRAMES"
-    description = "C-bracket panels facing each other; bracket frames round the moon"
+    description = "Segmented C-bracket panels facing each other; bracket frames round the moon"
 
     #: Wide enough for a four-letter rail word and its margin. _rail_for scales
     #: with the panel and comes out at three columns here, too narrow for any.
@@ -68,12 +69,14 @@ class FramesPage(ShapesPage):
         left, right = upper.split_horizontal(0.5, 0.5, gap=3)
         upright, lying = lower.split_horizontal(0.5, 0.5)
         return [
+            # Both headers segmented (C2), on the default quarter seam: the
+            # run starts at each elbow, so the mirror runs it leftward.
             Placement(self.left, left, facing="left",
-                      rail_width=self.RAIL_WIDTH,
+                      rail_width=self.RAIL_WIDTH, segments=SEGMENTS,
                       rail_blocks=(RailBlock("SCAN", PERIWINKLE, 2.0),
                                    RailBlock("NAV", GOLD, 1.0))),
             Placement(self.right, right, facing="right",
-                      rail_width=self.RAIL_WIDTH,
+                      rail_width=self.RAIL_WIDTH, segments=SEGMENTS,
                       rail_blocks=(RailBlock("HELM", ORANGE, 1.6),
                                    RailBlock("OPS", LILAC, 1.0))),
             Placement(self.upright, upright,
@@ -138,24 +141,67 @@ def draw_lying_seams(painter: Painter, area: Rect) -> None:
                            seam=seam)
 
 
+#: The gallery's C2 run, outward from the elbow: the frame colour carried on
+#: from the elbow, then three accents, the last a sliver.
+SEGMENTS = (Segment(6), Segment(3, LILAC), Segment(8, GOLD), Segment(2, SKY))
+
+#: One sample bar per row of this table: facing, seam, and its caption. The
+#: default quarter seam is the panel's own header, so it is not repeated here.
+SEGMENT_SAMPLES = (
+    ("right", LyingSeam.LEFT_HALF, "HALF SEAM"),
+    ("left", LyingSeam.FULL, "FULL SEAM"),
+)
+#: Each sample's elbow is three rows, then a blank row, so one elbow's stem
+#: never meets the next bar's cap.
+SEGMENT_SAMPLE_PITCH = 4
+#: The segmented section: a caption row and every sample, the last without
+#: its blank row.
+SEGMENTED_ROWS = 1 + SEGMENT_SAMPLE_PITCH * len(SEGMENT_SAMPLES) - 1
+
+
+def draw_segmented_seams(painter: Painter, rect: Rect) -> None:
+    """Segmented header bars (C2), one per seam, each with its title at the
+    cap end; as many as the rect has rows for."""
+    rect = caption(painter, rect, "SEGMENTED BAR SEAMS  (1/4 IS ON FRAMES)")
+    y = rect.y
+    for facing, seam, label in SEGMENT_SAMPLES:
+        if y + 3 > rect.bottom:
+            return
+        # Four rows is the least a Panel draws in; a header-only panel paints
+        # only the first three.
+        Panel(rect=Rect(rect.x, y, rect.width, 4), title=label,
+              color=PERIWINKLE, style=PanelStyle.HEADER, facing=facing,
+              rail_width=1, segments=SEGMENTS, seam=seam).draw(painter)
+        y += SEGMENT_SAMPLE_PITCH
+
+
 class SeamsPage(ShapesPage):
-    """Every block-element seam a bracket can take, upright and lying."""
+    """Every block-element seam a bracket can take, upright and lying, and
+    the seams of a segmented bar (C2)."""
 
     name = "seams"
     display_name = "SEAMS"
     rail_name = "SEAMS"
-    description = "Every block-element seam, upright and lying"
+    description = "Every block-element seam, upright and lying; segmented bar seams"
 
     def __init__(self) -> None:
         super().__init__()
         self.upright = DrawingPart(draw_upright_seams)
         self.lying = DrawingPart(draw_lying_seams)
-        self.widgets = [self.upright, self.lying]
+        self.segmented = DrawingPart(draw_segmented_seams)
+        self.widgets = [self.upright, self.lying, self.segmented]
 
     def place(self, content: Rect) -> List[Placement]:
-        upper, lower = content.split_vertical(0.45, 0.55, gap=1)
+        # The segmented bars take the rows they need at the foot; the brackets
+        # share the rest as before.
+        rows = min(SEGMENTED_ROWS, content.height)
+        brackets = Rect(content.x, content.y, content.width,
+                        max(0, content.height - rows - 1))
+        segmented = Rect(content.x, content.bottom - rows, content.width, rows)
+        upper, lower = brackets.split_vertical(0.45, 0.55, gap=1)
         return [Placement(self.upright, upper, style=PanelStyle.PLAIN),
-                Placement(self.lying, lower, style=PanelStyle.PLAIN)]
+                Placement(self.lying, lower, style=PanelStyle.PLAIN),
+                Placement(self.segmented, segmented, style=PanelStyle.PLAIN)]
 
 
 # -- pills -------------------------------------------------------------------
@@ -448,13 +494,12 @@ def draw_progress_samples(painter: Painter, rect: Rect) -> None:
 
 class DataPage(ShapesPage):
     """Readout shapes: the quantized meter and sparkline, the progress pill
-    (F1), and places held for the segmented bar (C2) and data
-    cascade (G1)."""
+    (F1), and a place held for the data cascade (G1)."""
 
     name = "data"
     display_name = "DATA"
     rail_name = "DATA"
-    description = "Meters, sparkline, progress pills; segmented bar, cascade to come"
+    description = "Meters, sparkline, progress pills; cascade to come"
 
     def __init__(self) -> None:
         super().__init__()
@@ -462,21 +507,18 @@ class DataPage(ShapesPage):
                                    color=GOLD)
         self.progress = DrawingPart(draw_progress_samples,
                                     title="PROGRESS PILLS", color=SAGE)
-        self.segmented = PlaceholderWidget("C2 segmented bar", "lcarcat-2cc.9.2")
         self.cascade = PlaceholderWidget("G1 data cascade", "lcarcat-42a")
-        self.widgets = [self.samples, self.progress, self.segmented,
-                        self.cascade]
+        self.widgets = [self.samples, self.progress, self.cascade]
 
     def place(self, content: Rect) -> List[Placement]:
         left, progress = content.split_horizontal(0.45, 0.55, gap=3)
-        samples, pending = left.split_vertical(0.6, 0.4)
-        segmented, cascade = pending.split_vertical(1.0, 1.0)
+        samples, cascade = left.split_vertical(0.6, 0.4)
         return [
             Placement(self.samples, samples, style=PanelStyle.HEADER,
                       color=GOLD),
             Placement(self.progress, progress, style=PanelStyle.HEADER,
                       color=SAGE),
-            Placement(self.segmented, segmented, style=PanelStyle.PLAIN),
+            # Its own header is segmented too, as a layout's frame would be.
             Placement(self.cascade, cascade, style=PanelStyle.PLAIN),
         ]
 

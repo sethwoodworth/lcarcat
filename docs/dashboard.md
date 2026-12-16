@@ -126,6 +126,7 @@ purpose.
 |---------|-----------|----------------|
 | `Bar` | a horizontal accent band with terminators and chips | cells + 2 images |
 | `Chip` | a labeled segment in a bar (color / hole / notch) | cells |
+| `Segment` | an unlabelled color chip of a set width, for a segmented bar (C2): `Bar(segments=...)`, `Panel(segments=...)` | cells |
 | `draw_rail` | a vertical stem, optionally split into labeled blocks | cells |
 | `Panel` | header bar + rail + footer bar, returning a content `Rect` | composite |
 | `draw_meter` | a segmented LCARS bar meter | cells |
@@ -142,6 +143,25 @@ before it and nothing after, and two bar-color columns always precede a cap.
 `chips_width` and `draw_chips` share that arithmetic, so the size a group
 reserves and the size it draws cannot drift apart. Chips are given in reading
 order, left to right, and the group is right-aligned as a whole.
+
+**Segmented bars (C2).** `segments=` on a `Bar`, `Panel` or `Placement` (or a
+layout's `frame_segments()`, for its outer frame) cuts the header into
+unlabelled `Segment`s, each a fixed number of columns, listed outward from the
+elbow. The run starts at the elbow with no seam there, so a first segment with
+no colour carries the frame colour straight on from the corner; a seam follows
+every segment, the last one handing over to plain bar fill. The seam is a
+`LyingSeam` glyph, a quarter column (`SEGMENT_SEAM`) unless the panel's `seam`
+names another; `LyingSeam.FULL` is a whole black column. Segments are
+decoration: the title and chips at the cap end keep their places, and the run
+stops `SEGMENT_CLEARANCE` (2) bar columns short of them, dropping whole
+segments from the cap end. Fixed widths, not weights, so the two target sizes
+differ only in how much plain bar shows (Seth, 2026-12-16).
+
+Segments carry no information: a chip has a reading or a click, a title names
+the panel, and a segment is only a differently sized, unlabelled chip. So they
+lose every contest for room, and a header too narrow for any shows none, which
+is fine (the FRAMES bench panels at 120x40). Use them sparingly; they are not
+meant for every header (Seth, 2026-12-16).
 
 **Glyph seams.** A bracket's stem segments touch, and an optional seam glyph
 marks each boundary and each end against the elbows. The choices are enums, so
@@ -584,12 +604,12 @@ dashboard/run.sh --bench frames     # one page
 
 | Shape page | Shows |
 |------------|-------|
-| `frames` | left- and right-facing C-bracket panels; upright and lying bracket frames around the fixture moon |
-| `seams` | every block-element seam, upright (U+2580..U+2588) and lying (U+2588..U+2590) |
+| `frames` | left- and right-facing C-bracket panels, their headers segmented (C2, default ¼ seam); upright and lying bracket frames around the fixture moon |
+| `seams` | every block-element seam, upright (U+2580..U+2588) and lying (U+2588..U+2590); segmented bars (C2) with ½ seams (mirrored) and full seams |
 | `pills` | pill clusters of four, three and two columns, clickable; one-row pills |
 | `columns` | button columns A1–A4 side by side, each on its defaults: blocks and weighted blocks (with a foot) butted with seams at the top, three-row pills in block letters, half-pills butted against a spine; click a block to light it, and each says how many of its blocks fit |
 | `joins` | the orrery and its key in one panel (GUIDES chip checks the centring); places held for E1 sweep and C3 wrist |
-| `data` | the quantized meter at five fills, a sparkline; the F1 progress pill on its defaults at 0, 5, 25, 50, 75 and 100%, a colour per row; places held for C2, G1 |
+| `data` | the quantized meter at five fills, a sparkline; the F1 progress pill on its defaults at 0, 5, 25, 50, 75 and 100%, a colour per row; a place held for G1 |
 | `type` | block-letter and one-row bar titles, chips, rail labels, the `labels.ladder` short forms |
 
 | Widget page | Large (left) | Down the right: the same small, then |

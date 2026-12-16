@@ -20,7 +20,7 @@ from .geometry import Rect
 from .palette import (GOLD, LILAC, ORANGE, PERIWINKLE, SAGE, SKY, Color,
                       accent_against)
 from .interaction import Handler, on_click
-from .segments import Chip, Painter, Panel, PanelStyle, RailBlock
+from .segments import Chip, Painter, Panel, PanelStyle, RailBlock, Segment
 from .widgets import (JiraWidget, MoonWidget, OrreryWidget, PullRequestWidget,
                       SkyWidget, SolWidget, StardateWidget, TelemetryWidget,
                       Widget)
@@ -41,8 +41,11 @@ class Placement:
     rail_width: int = 4
     color: Optional[Color] = None
     rail_blocks: Sequence[RailBlock] = field(default_factory=tuple)
-    #: Seam glyph for a bracket-frame style; ignored by the others.
+    #: Seam glyph for a bracket-frame style, or between header segments.
     seam: Optional[Enum] = None
+    #: Header segments (a segmented bar), outward from the elbow; a choice per
+    #: placement, so one layout can segment its outer frame and not the rest.
+    segments: Sequence[Segment] = field(default_factory=tuple)
 
     def draw(self, painter: Painter) -> None:
         chrome = self.widget.chrome()
@@ -63,6 +66,7 @@ class Placement:
             chips=chips,
             rail_blocks=self.rail_blocks or chrome.rail_blocks,
             seam=self.seam,
+            segments=self.segments,
         )
         content = panel.draw(painter)
         if content:
@@ -170,6 +174,11 @@ class Layout:
         # it would be the same word twice in one bar.
         return ()
 
+    def frame_segments(self) -> Sequence[Segment]:
+        """The outer frame header's segments (a segmented bar). None by
+        default: segmenting the frame is each layout's own choice."""
+        return ()
+
     # -- shared ------------------------------------------------------------
 
     def frame_rail_width(self, screen: Rect) -> int:
@@ -190,6 +199,7 @@ class Layout:
             header_rows=2,
             footer_rows=1,
             chips=tuple(self.frame_chips()),
+            segments=tuple(self.frame_segments()),
             rail_blocks=self.frame_rail_blocks(),
             content_gap=2,
         )

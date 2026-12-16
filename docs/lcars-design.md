@@ -36,6 +36,7 @@ LCARS chrome is split into two kinds of pieces:
 | pill | Segment capped on both ends (dashboard: `draw_pill`, `draw_pill_stack`, `draw_pill_grid`; not in zsh) | Cells + 2 caps |
 | half-pill | Segment flat on one side and capped on the other | Cells + 1 cap |
 | chip | Labeled segment in a bar: a *color* chip or a *label* chip | Terminal cells |
+| segmented bar | Bar cut by seams into unlabelled color chips, laid out from the elbow end | Terminal cells, block-element seams |
 | seam | Black separation between two segments: a whole black cell, or a black block-element glyph drawn on a segment's own colour | Terminal cells, or block-element glyphs |
 | notch | One-column accent stripe standing before a cap | Terminal cells |
 | pre-cap buffer | The 2 bar-color cells immediately before a cap (bar color, never a seam) | Terminal cells |
@@ -97,7 +98,12 @@ Two kinds, and the difference is what the label sits on.
 carrying a dark label. Chips of different accents sit side by side separated by
 seams, and each is preceded and followed by one: explicit black cells, not bar
 fill. A color chip may carry no label; a bar of unlabelled color chips is a
-**segmented bar**.
+**segmented bar**. Its chips (segments) run outward from the elbow, the first
+carrying the bar colour on from the corner with no seam there; thin glyph seams
+cut them apart, and the label chip and pre-cap buffer keep the cap end. It is
+pure decoration: segments are the first thing dropped for room, and are used
+sparingly, not on every bar. See
+`docs/dashboard.md`, "Segmented bars".
 
 **Label chip**: the bar's own accent color as *text*, cut into black. The chip's
 cells are the LCARS void and the letters are the accent, so the label reads as

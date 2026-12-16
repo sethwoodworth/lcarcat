@@ -292,6 +292,88 @@ def draw_chips(
 # --------------------------------------------------------------------------
 
 
+@dataclass(frozen=True)
+class Segment:
+    """An unlabelled color chip in a **segmented bar** (gallery C2).
+
+    A chip is as wide as its label; a segment has no label, so it says how
+    many columns it takes. ``color=None`` is the bar's own colour, which is how
+    the first segment carries straight on from the elbow.
+    """
+
+    columns: int
+    color: Optional[Color] = None
+
+
+
+#: Bar-colored columns kept clear between a segment run and the title or chips,
+#: so the run never fuses with the label at the cap end.
+SEGMENT_CLEARANCE = 2
+
+
+def segment_run(segments: Sequence[Segment], available: int) -> List[Segment]:
+    """The segments that fit in ``available`` columns, elbow end first.
+
+    A segment that does not fit is dropped with every one after it, from the
+    cap end: the run is read outward from the elbow, so the ones nearest the
+    corner are kept.
+    """
+    kept: List[Segment] = []
+    used = 0
+    for segment in segments:
+        if segment.columns <= 0:
+            continue
+        # The run's trailing seam lies in, or just past, its last column.
+        if used + segment.columns + 1 + SEGMENT_CLEARANCE > available:
+            break
+        kept.append(segment)
+        used += segment.columns
+    return kept
+
+
+def draw_segments(
+    painter: Painter,
+    y: int,
+    rows: int,
+    segments: Sequence[Segment],
+    bar_color: Color,
+    start: int,
+    available: int,
+    direction: int = 1,
+    seam: Optional["LyingSeam"] = None,
+) -> int:
+    """Lay ``segments`` out from the elbow edge at ``start``, in ``direction``
+    (+1 rightward from a left elbow, -1 leftward from a right one).
+
+    ``start`` is the first column after the elbow, or, going left, the column
+    just past the last one before it. Seams go between segments and after the
+    last, where the plain bar takes over; none at the elbow, which the first
+    segment continues. Returns the columns the run took, seams excluded.
+    """
+    run = segment_run(segments, available)
+    if not run:
+        return 0
+    canvas = painter.canvas
+    glyph = LyingSeam(seam).value if seam else ""
+    boundaries = []
+    edge = start
+    for segment in run:
+        x = edge if direction > 0 else edge - segment.columns
+        for row in range(rows):
+            canvas.horizontal_run(x, y + row, segment.columns,
+                                  segment.color or bar_color)
+        edge += direction * segment.columns
+        boundaries.append(edge)
+    if glyph:
+        # After every fill, as in draw_rail: a start-inked glyph sits in the
+        # first column past its boundary, which the next segment paints.
+        for boundary in boundaries:
+            column = boundary if glyph in SEAMS_INKED_AT_START else boundary - 1
+            for row in range(rows):
+                canvas.text(column, y + row, glyph, foreground=CANVAS)
+    return abs(edge - start)
+
+
 class End(Enum):
     """What terminates one end of a bar.
 
@@ -324,6 +406,11 @@ class Bar:
     stem_columns: int = 1
     elbow_columns: int = 5
     chips: Sequence[Chip] = field(default_factory=tuple)
+    #: Unlabelled color chips laid out from the elbow end (a segmented bar),
+    #: listed outward from the elbow. They take what the title and chips leave.
+    segments: Sequence[Segment] = field(default_factory=tuple)
+    #: The seam between segments; None for :data:`SEGMENT_SEAM`.
+    seam: Optional["LyingSeam"] = None
     title: Optional[str] = None
     title_color: Optional[Color] = None
     #: Draw the title as bar-height block letters (an image) rather than as a
@@ -421,8 +508,26 @@ class Bar:
             else:
                 chip_start = left_bound
                 chip_end = label_span[0] - 1 if label_span else right_bound
-            draw_chips(painter, y, self.rows, self.chips, self.color,
-                       span_start=chip_start, span_end=chip_end, cap_side=cap_side)
+            chip_span = draw_chips(painter, y, self.rows, self.chips, self.color,
+                                   span_start=chip_start, span_end=chip_end,
+                                   cap_side=cap_side)
+        else:
+            chip_span = None
+
+        if self.segments:
+            # The run starts at the elbow, or at the left end of a bar with
+            # none, and stops short of whatever the cap side holds.
+            spans = [span for span in (label_span, chip_span) if span]
+            if title_on_left:
+                limit = max([left_bound] + [span[1] for span in spans])
+                draw_segments(painter, y, self.rows, self.segments, self.color,
+                              start=flat_end, available=flat_end - limit,
+                              direction=-1, seam=self.seam or SEGMENT_SEAM)
+            else:
+                limit = min([right_bound] + [span[0] for span in spans])
+                draw_segments(painter, y, self.rows, self.segments, self.color,
+                              start=flat_start, available=limit - flat_start,
+                              direction=1, seam=self.seam or SEGMENT_SEAM)
 
         return Rect(flat_start, y, max(0, flat_end - flat_start), self.rows)
 
@@ -1074,6 +1179,11 @@ class LyingSeam(Enum):
     RIGHT_HALF = "\u2590"
 
 
+#: A segmented bar's seam unless the caller names one (Seth, 2026-12-16): a
+#: quarter of a column, nearest the gallery's thin black cuts. ``LyingSeam.FULL``
+#: is a whole black column, as beside a chip.
+SEGMENT_SEAM = LyingSeam.LEFT_ONE_QUARTER
+
 #: Each form's seam unless the caller names one (Seth, 2026-12-15): blocks
 #: butt with a black eighth of a row between them, weighted blocks with a
 #: quarter. The pill forms keep a blank row: a glyph seam stops at a cap.
@@ -1281,6 +1391,8 @@ class Panel:
     footer_rows: int = 1
     chips: Sequence[Chip] = field(default_factory=tuple)
     rail_blocks: Sequence[RailBlock] = field(default_factory=tuple)
+    #: Header segments (a segmented bar), outward from the elbow.
+    segments: Sequence[Segment] = field(default_factory=tuple)
     content_gap: int = 1
     #: Set the header title in bar-height block letters, as an image, instead
     #: of one row of cells. Defaults from LCARCAT_BLOCK_TITLES so a running
@@ -1288,7 +1400,9 @@ class Panel:
     #: not fit even abbreviated falls back to cell text.
     title_blocks: bool = field(default_factory=lambda: BLOCK_TITLES)
     #: The seam glyph for a bracket frame: an :class:`UprightSeam` for
-    #: ``BRACKET_FRAME_UPRIGHT``, a :class:`LyingSeam` for the lying one.
+    #: ``BRACKET_FRAME_UPRIGHT``, a :class:`LyingSeam` for the lying one. For
+    #: ``BRACKET`` and ``HEADER``, a :class:`LyingSeam` between header
+    #: segments, :data:`SEGMENT_SEAM` if None.
     seam: Optional[Enum] = None
 
     @property
@@ -1323,6 +1437,8 @@ class Panel:
             stem_columns=self.rail_width,
             elbow_columns=max(5, self.rail_width + 2),
             chips=self.chips,
+            segments=self.segments,
+            seam=self.seam if isinstance(self.seam, LyingSeam) else None,
             title=self.title,
             title_blocks=self.title_blocks,
             left_end=left_end,
