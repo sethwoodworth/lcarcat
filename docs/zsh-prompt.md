@@ -120,7 +120,7 @@ The bar is 2 rows tall. Both rows span `$COLUMNS`. Left to right:
 4. **Fill** — orange bar cells to fill remaining width
 5. **Path label chip** — `[1-col black gap][1-col bar color, only when chips precede it][black chip: path text in the bar's accent]`
 6. **Right lead** — bar-color cells before the cap (0 for elbow; 2 for cap)
-7. **Cap image** (`_LCARS_CAP` = 2 cols × 2 rows) — Unicode placeholder cells
+7. **Cap image** (`_LCARS_CAP` cols × 2 rows) — Unicode placeholder cells. `_LCARS_CAP` is not a constant: `_lcars_cap_cols` sets it to the half-round cap's radius in cells, `max(1, round(cellh / cellw))` with Python's round-half-to-even, because that is the width `gen_swoops.py` (`round_cap_cols`) draws and names the file for. 2 at Fantasque's 19×38 and 12×26; 3 at Iosevka's 11×28. A fixed 2 made the prompt ask for a file the generator never writes (lcarcat-nqx).
 
 ### Fill width formula
 
@@ -190,7 +190,7 @@ When `$COLUMNS` is too small to render all chips in one row, chips are dropped i
 
 If no chips remain and the path label chip still overflows, `ptxt` is truncated to fit; at its narrowest it collapses to ` ~ `.
 
-**14 columns is the floor, and the bar does not defend it.** The fixed parts — 5-col elbow, 1-col black gap, ` ~ `, 2-col pre-cap buffer, 2-col cap — come to 13, and `fill` is clamped at 0 rather than anything being dropped, so below 14 columns the row is emitted wider than `$COLUMNS` and wraps. That is accepted, not handled: a shell that narrow is not a case this prompt serves. Verified exact at every width from 14 up.
+**14 columns is the floor, and the bar does not defend it.** The fixed parts — 5-col elbow, 1-col black gap, ` ~ `, 2-col pre-cap buffer, 2-col cap (3 at cells taller than 2.5:1) — come to 13, and `fill` is clamped at 0 rather than anything being dropped, so below 14 columns the row is emitted wider than `$COLUMNS` and wraps. That is accepted, not handled: a shell that narrow is not a case this prompt serves. Verified exact at every width from 14 up.
 
 This is purely a display decision made each `precmd` using `$COLUMNS` — no state is stored. Widening the pane restores all chips on the next prompt.
 

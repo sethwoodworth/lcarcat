@@ -123,7 +123,7 @@ The zsh prompt probes kitty's actual cell dimensions at enable time and after ev
 
 **`_lcars_probe_cell_size`** — sends CSI 16t, reads the reply, updates `_LCARS_CW`/`_LCARS_CH`, rebuilds filename constants via `_lcars_set_asset_paths`, clears `_LCARS_IMAGES_SENT` if dims changed.
 
-**`_lcars_set_asset_paths`** — rebuilds `_LCARS_ELBOW_LEFT`, `_LCARS_ELBOW_RIGHT`, `_LCARS_CAP_LEFT`, `_LCARS_CAP_RIGHT` from the current `_LCARS_CW`/`_LCARS_CH` and color.
+**`_lcars_set_asset_paths`** — rebuilds `_LCARS_ELBOW_LEFT`, `_LCARS_ELBOW_RIGHT`, `_LCARS_CAP_LEFT`, `_LCARS_CAP_RIGHT` from the current `_LCARS_CW`/`_LCARS_CH` and color. It first calls `_lcars_cap_cols`, which recomputes the cap's column count with the generator's own formula, so the cap filename the prompt asks for is the one `gen_swoops.py` writes at any cell aspect.
 
 **`_lcars_ensure_assets`** — checks if the four prompt-used PNGs exist for the current dims. If any are missing, invokes:
 

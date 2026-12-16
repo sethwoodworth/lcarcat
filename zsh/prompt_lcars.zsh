@@ -29,7 +29,8 @@ autoload -Uz add-zsh-hook
 
 _LCARS_DIR=${HOME}/.config/kitty/lcars
 _LCARS_ELBOW=5          # cols reserved for the left elbow image
-_LCARS_CAP=2            # cols reserved for the right cap image
+_LCARS_CAP=2            # cols reserved for the right cap image; recomputed per cell size
+                        # by _lcars_cap_cols (the generator decides, not this constant)
 _LCARS_FRAME=3          # elbow image rows: bar(2) + stem(1) w/ inner fillet; regen if changed
 
 # Swoop end-cap images. gen_swoops.py names each PNG for its inputs (kind, orientation,
@@ -49,7 +50,19 @@ _LCARS_COLOR=9999ff     # bar hex (matches _LC_O)
 _LCARS_GEN_PY=${_LCARS_DIR}/gen_swoops.py
 # Filenames are (re)built by _lcars_set_asset_paths; the defaults below just seed something
 # valid so the variables exist before the first probe.
+# Columns a 2-row round cap spans at the current cell size. Must equal
+# round_cap_cols(2, cellw, cellh) in gen_swoops.py, which is what names the file:
+# max(1, round(cellh / cellw)), with Python's round-half-to-even. A fixed 2 held
+# only while cells were about 1:2; Iosevka's 11x28 gives 2.55 -> 3, so the prompt
+# asked for a 2x2 file the generator never writes (lcarcat-nqx).
+_lcars_cap_cols() {
+  local -i q=$(( _LCARS_CH / _LCARS_CW )) r=$(( _LCARS_CH % _LCARS_CW ))
+  if (( 2 * r > _LCARS_CW || (2 * r == _LCARS_CW && q % 2) )); then (( q++ )); fi
+  (( q < 1 )) && q=1
+  _LCARS_CAP=$q
+}
 _lcars_set_asset_paths() {
+  _lcars_cap_cols
   _LCARS_ELBOW_LEFT="$_LCARS_DIR/elbow-top-left-${_LCARS_COLOR}-${_LCARS_ELBOW}x${_LCARS_FRAME}cells-${_LCARS_CW}x${_LCARS_CH}pixels.png"
   _LCARS_ELBOW_RIGHT="$_LCARS_DIR/elbow-top-right-${_LCARS_COLOR}-${_LCARS_ELBOW}x${_LCARS_FRAME}cells-${_LCARS_CW}x${_LCARS_CH}pixels.png"
   _LCARS_CAP_LEFT="$_LCARS_DIR/cap-round-left-${_LCARS_COLOR}-${_LCARS_CAP}x2cells-${_LCARS_CW}x${_LCARS_CH}pixels.png"
