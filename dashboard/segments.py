@@ -541,18 +541,16 @@ def draw_pill_stack(
 
     Stops when the next pill would not fit whole. A clipped pill has one cap and
     is worse than a missing one.
+
+    No gap at the ends: this is a list filling its pane. The free-standing
+    column of pills, gapped at both ends like a rail, is
+    :func:`draw_button_column` with ``ColumnForm.PILLS``.
     """
-    stride = rows + gap
-    y = rect.y
-    drawn = 0
-    for label, color in pills:
-        if y + rows > rect.bottom:
-            break
+    placed = _stack(rect.y, rect.height, len(pills), gap, ends=False, rows=rows)
+    for (label, color), (y, _) in zip(pills, placed):
         draw_pill(painter, rect.x, y, rect.width, color, rows=rows,
                   label=label, align=align)
-        y += stride
-        drawn += 1
-    return max(0, y - rect.y - gap) if drawn else 0
+    return placed[-1][0] + rows - rect.y if placed else 0
 
 
 @dataclass(frozen=True)
@@ -683,13 +681,11 @@ def draw_rail(
         canvas.fill(rect, color)
         return
 
-    weights = [max(0.01, block.weight) for block in blocks]
-    # One gap between each pair, plus one at each end.
-    heights = _proportional(rect.height - gap * (len(blocks) + 1), weights)
+    placed = _stack(rect.y, rect.height, len(blocks), gap,
+                    weights=[block.weight for block in blocks])
 
     seam_rows = []
-    y = rect.y + gap
-    for index, (block, height) in enumerate(zip(blocks, heights)):
+    for index, (block, (y, height)) in enumerate(zip(blocks, placed)):
         if height <= 0:
             continue
         body = Rect(rect.x, y, rect.width, height)
@@ -703,23 +699,343 @@ def draw_rail(
             # filled.
             seam_rows.append(body.bottom if seam in SEAMS_INKED_AT_START
                              else body.bottom - 1)
-        if block.label and rect.width >= 3:
-            # Abbreviate rather than clip: a rail is a few columns wide. Same
-            # ladder the bar titles use, and the same answer when no rung
-            # fits -- no label, never an ellipsis.
-            label = labels.fit(block.label, text_width, rect.width - 1)
-            label_row = body.bottom - 1
-            if not label:
-                pass
-            elif align_labels == "right":
-                canvas.text_right(rect.right - 1, label_row, label,
-                                  foreground=block.label_color or CANVAS)
-            else:
-                canvas.text(rect.x + 1, label_row, label,
-                            foreground=block.label_color or CANVAS)
-        y += height + gap
+        _block_label(painter, body, block, align_labels)
     for row in seam_rows:
         canvas.text(rect.x, row, seam * rect.width, foreground=CANVAS)
+
+
+def _stack(
+    top: int,
+    height: int,
+    count: int,
+    gap: int,
+    ends: bool = True,
+    rows: Optional[int] = None,
+    weights: Sequence[float] = (),
+    floor: int = 0,
+) -> List[Tuple[int, int]]:
+    """Where each segment of a vertical stack goes: ``(y, height)`` apiece.
+
+    The spacing every stack shares -- rails, pill stacks, button columns: a
+    ``gap`` of black rows between segments and, with ``ends``, the same gap
+    before the first and after the last.
+
+    With ``weights`` the height is shared out in proportion, so every segment
+    gets a place; one whose share rounds to nothing gets height 0, and takes no
+    gap either. With ``rows`` every segment is that tall, and the stack stops at
+    the first that would not fit whole -- a clipped segment is worse than a
+    missing one -- so it may return fewer than ``count``.
+
+    ``floor`` gives every weighted segment at least that many rows before the
+    rest is shared, when there is room for it: a value too small for its share
+    to round to a row still shows.
+    """
+    end = gap if ends else 0
+    y, bottom = top + end, top + height - end
+    if weights:
+        weights = [max(0.01, weight) for weight in weights]
+        room = height - gap * (len(weights) - 1) - 2 * end
+        floor = floor if room >= floor * len(weights) else 0
+        heights = [floor + size for size in
+                   _proportional(room - floor * len(weights), weights)]
+    else:
+        heights = [max(1, rows or 1)] * count
+    placed: List[Tuple[int, int]] = []
+    for size in heights:
+        if not weights and y + size > bottom:
+            break
+        placed.append((y, size))
+        if size > 0:
+            y += size + gap
+    return placed
+
+
+def _block_label(painter: Painter, body: Rect, block: RailBlock,
+                 align: str = "right", reserve: int = 0,
+                 lift: int = 0) -> None:
+    """A block's label on its bottom row, a column in from the ``align`` side.
+
+    Abbreviated rather than clipped: a rail is a few columns wide. Same ladder
+    the bar titles use, and the same answer when no rung fits -- no label, never
+    an ellipsis. ``reserve`` keeps that many columns clear at the other side,
+    for a foot. ``lift`` raises the label that many rows, as far as the block
+    allows, to leave its bottom row to a seam.
+    """
+    room = body.width - 1 - reserve
+    if not block.label or body.width < 3 or room < 1:
+        return
+    label = labels.fit(block.label, text_width, room)
+    if not label:
+        return
+    row = max(body.y, body.bottom - 1 - lift)
+    color = block.label_color or CANVAS
+    if align == "right":
+        painter.canvas.text_right(body.right - 1, row, label, foreground=color)
+    else:
+        painter.canvas.text(body.x + 1, row, label, foreground=color)
+
+
+# --------------------------------------------------------------------------
+# button columns
+# --------------------------------------------------------------------------
+
+
+class ColumnForm(Enum):
+    """The four forms of a button column (docs/lcars-design.md, gallery A).
+
+    ``BLOCKS``      A1: square-cornered blocks, labelled bottom-right
+    ``PILLS``       A2: free-standing pills, labels centred
+    ``HALF_PILLS``  A3: half-pills flat against a one-column spine, capped on
+                    the far side, labelled before the cap
+    ``WEIGHTED``    A4: blocks whose heights share the column by weight, the
+                    last one ending in a foot
+    """
+
+    BLOCKS = "blocks"
+    PILLS = "pills"
+    HALF_PILLS = "half-pills"
+    WEIGHTED = "weighted"
+
+
+#: A block in a fixed-height column is at least two rows. One row reads as a
+#: bar segment, and leaves no room under a label for the block to be a block.
+COLUMN_BLOCK_ROWS = 2
+
+#: Each form's ``rows``, ``gap`` and ``label_blocks`` unless the caller names
+#: them (Seth, 2026-12-15). Pills are three rows with block-letter labels and a
+#: blank row between, since a glyph seam stops at a cap; half-pills butt.
+COLUMN_DEFAULTS = {
+    ColumnForm.BLOCKS: dict(rows=COLUMN_BLOCK_ROWS, gap=1, label_blocks=False),
+    ColumnForm.PILLS: dict(rows=3, gap=PILL_GAP, label_blocks=True),
+    ColumnForm.HALF_PILLS: dict(rows=PILL_ROWS, gap=0, label_blocks=False),
+    ColumnForm.WEIGHTED: dict(rows=COLUMN_BLOCK_ROWS, gap=1, label_blocks=False),
+}
+
+
+#: ``seam=`` default: take the form's seam from :data:`COLUMN_SEAMS`.
+FORM_SEAM = "form"
+
+
+def draw_button_column(
+    painter: Painter,
+    rect: Rect,
+    blocks: Sequence[RailBlock],
+    form: ColumnForm = ColumnForm.BLOCKS,
+    color: Optional[Color] = None,
+    rows: Optional[int] = None,
+    gap: Optional[int] = None,
+    facing: str = "left",
+    seam=FORM_SEAM,
+    label_blocks: Optional[bool] = None,
+    seam_at_top: bool = True,
+) -> int:
+    """A button column: a free-standing vertical stack of controls or readouts.
+
+    Not a frame's rail -- it attaches to nothing -- but spaced like one:
+    colours from ``palette.ACCENT_SEQUENCE`` by position unless a block names
+    its own, and ``RailBlock.action`` making a block clickable. Returns the
+    blocks drawn.
+
+    ``BLOCKS``, ``PILLS`` and ``HALF_PILLS`` are ``rows`` tall apiece (at least
+    two) and stop at the first that would not fit whole. ``WEIGHTED`` shares
+    the whole height by ``RailBlock.weight``, as a rail does, so it shows every
+    block and a block's height is its value.
+
+    ``facing`` is the column's outer side, the one its foot rounds: the spine's
+    side for ``HALF_PILLS`` (``color`` is the spine's, by default the next
+    colour in the sequence after the blocks), the foot's for
+    ``WEIGHTED``, whose labels move to the other side to keep clear of it.
+
+    ``seam`` (``BLOCKS`` and ``WEIGHTED``) butts the blocks together and draws
+    an :class:`UprightSeam` glyph in black at the top of each block below a
+    boundary -- see :func:`_draw_column_seams`. It defaults to the form's entry
+    in :data:`COLUMN_SEAMS`; ``seam=None`` spaces the blocks with ``gap``
+    blank rows instead, between them and at both ends (``gap=0`` butts them
+    with no seam). ``seam_at_top=False`` puts the seam on the boundary's other
+    side, in the bottom row of the block above, and lifts that block's label a
+    row clear of it.
+
+    ``rows``, ``gap`` and ``label_blocks`` default by form, from
+    :data:`COLUMN_DEFAULTS`: three-row pills in pill-height block letters (as
+    :func:`draw_pill` sets them) with a blank row between, half-pills butted.
+    """
+    if not rect or not blocks:
+        return 0
+    defaults = COLUMN_DEFAULTS[form]
+    rows = defaults["rows"] if rows is None else rows
+    gap = defaults["gap"] if gap is None else gap
+    label_blocks = (defaults["label_blocks"] if label_blocks is None
+                    else label_blocks)
+    if seam == FORM_SEAM:
+        seam = COLUMN_SEAMS.get(form)
+    glyph = ""
+    if seam and form in (ColumnForm.BLOCKS, ColumnForm.WEIGHTED):
+        glyph = UprightSeam(seam).value
+        gap = 0
+    if form is ColumnForm.WEIGHTED:
+        placed = _stack(rect.y, rect.height, len(blocks), gap,
+                        weights=[block.weight for block in blocks], floor=1)
+    else:
+        rows = max(PILL_ROWS if form is not ColumnForm.BLOCKS
+                   else COLUMN_BLOCK_ROWS, rows)
+        placed = _stack(rect.y, rect.height, len(blocks), gap, rows=rows)
+
+    if form is ColumnForm.PILLS:
+        if rect.width < 2 * painter.assets.cap_columns(rows) + 1:
+            return 0
+        for index, (block, (y, height)) in enumerate(zip(blocks, placed)):
+            draw_pill(painter, rect.x, y, rect.width, block.color or accent(index),
+                      rows=height, label=block.label,
+                      label_color=block.label_color, action=block.action,
+                      label_blocks=label_blocks)
+        return len(placed)
+
+    if form is ColumnForm.HALF_PILLS:
+        return _draw_half_pill_column(painter, rect, blocks, placed, color,
+                                      facing)
+
+    drawn = [(index, block, Rect(rect.x, y, rect.width, height))
+             for index, (block, (y, height)) in enumerate(zip(blocks, placed))
+             if height > 0]
+    foot_columns = 0
+    if form is ColumnForm.WEIGHTED and drawn:
+        foot_columns = min(rect.width, painter.assets.cap_columns(PILL_ROWS))
+    align = "left" if form is ColumnForm.WEIGHTED and facing == "right" else "right"
+    for position, (index, block, body) in enumerate(drawn):
+        painter.canvas.fill(body, block.color or accent(index))
+        painter.claim(body, block.action, block.label)
+        last = position == len(drawn) - 1
+        # A seam that sits in this block's bottom row takes the row, and the
+        # label moves up one, so the seam is never broken round letters.
+        lift = (1 if glyph and not last and not seam_at_top
+                and not _seam_in_next_block(glyph) else 0)
+        _block_label(painter, body, block, align,
+                     reserve=foot_columns if last else 0, lift=lift)
+    if glyph:
+        _draw_column_seams(painter, [(body, block.color or accent(index))
+                                     for index, block, body in drawn],
+                           glyph, seam_at_top)
+    if foot_columns:
+        _, block, body = drawn[-1]
+        _draw_foot(painter, body, block.color or accent(drawn[-1][0]), facing,
+                   foot_columns)
+    return len(drawn)
+
+
+def _draw_column_seams(painter: Painter, bodies: Sequence[Tuple[Rect, Color]],
+                       glyph: str, at_top: bool = True) -> None:
+    """A black band of ``glyph``'s thickness on each boundary between butted
+    blocks: at the top of the block below it, or with ``at_top=False`` where
+    the glyph would sit by itself.
+
+    At the top, because a label sits on its block's bottom row. Unicode has
+    top-inked blocks only for a half (▀) and an eighth (▔), so those are
+    drawn black on the block's colour: the glyph itself if it is top-inked, or
+    its mirror (▁ becomes ▔). Any other thickness is drawn inverted: its
+    complement (▂ lower quarter becomes ▆ lower three quarters) in the block's
+    colour on black, which leaves the same black band at the top of the cell.
+    A one-row block's label shares that row; the seam steps round its letters
+    rather than overwrite them.
+
+    Without ``at_top`` a glyph with a top-inked mirror still goes at the top
+    (the same band either way), but ▂ ▃ ▅ ▆ ▇ go in the bottom row of the
+    block above, black on its colour; the caller lifts that block's label.
+    """
+    canvas = painter.canvas
+    upper_glyph = _seam_in_next_block(glyph)
+    for (upper, _), (lower, lower_color) in zip(bodies, bodies[1:]):
+        row = lower.y
+        if upper_glyph:
+            char, foreground, background = upper_glyph, CANVAS, None
+        elif at_top:
+            char, foreground, background = _complement(glyph), lower_color, CANVAS
+        else:
+            char, foreground, background = glyph, CANVAS, None
+            row = upper.bottom - 1
+        for x in range(upper.x, upper.right):
+            cell = canvas.cell(x, row)
+            if cell is not None and not cell.char.strip():
+                canvas.put(x, row, char, foreground=foreground,
+                           background=background)
+
+
+#: The lower blocks, one eighth to full: U+2581..U+2588.
+LOWER_EIGHTHS = "\u2581\u2582\u2583\u2584\u2585\u2586\u2587\u2588"
+
+
+def _complement(glyph: str) -> str:
+    """The lower block that inks what ``glyph`` leaves blank (" " for full)."""
+    eighths = LOWER_EIGHTHS.index(glyph) + 1
+    return LOWER_EIGHTHS[7 - eighths] if eighths < 8 else " "
+
+
+def _seam_in_next_block(glyph: str) -> str:
+    """The top-inked glyph that draws ``glyph``'s band from the block below the
+    boundary, or "" if there is none."""
+    if glyph in SEAMS_INKED_AT_START:
+        return glyph
+    mirror = SEAM_MIRRORS.get(glyph, "")
+    return mirror if mirror in SEAMS_INKED_AT_START else ""
+
+
+#: Black columns between a half-pill column's spine and its half-pills.
+SPINE_GAP = 1
+
+
+def _draw_half_pill_column(painter, rect, blocks, placed, color, facing):
+    """``ColumnForm.HALF_PILLS``: the spine, a gap, and the half-pills."""
+    rows = placed[0][1] if placed else PILL_ROWS
+    cap_columns = painter.assets.cap_columns(rows)
+    spine_x = rect.x if facing == "left" else rect.right - 1
+    pill_x = rect.x + 1 + SPINE_GAP if facing == "left" else rect.x
+    pill_width = rect.width - 1 - SPINE_GAP
+    # The cap, the two bar columns rule 6 keeps before it, and a body column.
+    if not placed or pill_width < cap_columns + PRE_CAP_COLUMNS + 1:
+        return 0
+    spine_top = placed[0][0]
+    spine = Rect(spine_x, spine_top, 1, placed[-1][0] + rows - spine_top)
+    spine_color = color or accent(len(blocks))
+    painter.canvas.fill(spine, spine_color)
+    _draw_foot(painter, spine, spine_color, facing, 1)
+
+    for index, (block, (y, height)) in enumerate(zip(blocks, placed)):
+        body = Rect(pill_x, y, pill_width, height)
+        block_color = block.color or accent(index)
+        Bar(rect=body, color=block_color, rows=height,
+            left_end=End.FLAT if facing == "left" else End.CAP,
+            right_end=End.CAP if facing == "left" else End.FLAT).draw(painter)
+        painter.claim(body, block.action, block.label)
+        if not block.label:
+            continue
+        room = pill_width - cap_columns - PRE_CAP_COLUMNS - 1
+        label = labels.fit(block.label, text_width, room)
+        if not label:
+            continue
+        row = y + height - 1
+        label_color = block.label_color or CANVAS
+        if facing == "left":
+            painter.canvas.text_right(body.right - cap_columns - PRE_CAP_COLUMNS,
+                                      row, label, foreground=label_color)
+        else:
+            painter.canvas.text(body.x + cap_columns + PRE_CAP_COLUMNS, row,
+                                label, foreground=label_color)
+    return len(placed)
+
+
+def _draw_foot(painter: Painter, body: Rect, color: Color, facing: str,
+               columns: int) -> None:
+    """Round ``body``'s bottom corner on the ``facing`` side.
+
+    Only with images: a placeholder cell is black, and a black notch where the
+    foot should be reads worse than a square corner.
+    """
+    if not painter.images_enabled or not body or columns < 1:
+        return
+    columns = min(columns, body.width)
+    asset = painter.assets.foot(color, columns=columns, rows=1, facing=facing)
+    x = body.x if facing == "left" else body.right - columns
+    painter.canvas.place_image(x, body.bottom - 1, painter.register(asset),
+                               asset.columns, asset.rows)
 
 
 class UprightSeam(Enum):
@@ -757,6 +1073,14 @@ class LyingSeam(Enum):
     LEFT_ONE_EIGHTH = "\u258f"
     RIGHT_HALF = "\u2590"
 
+
+#: Each form's seam unless the caller names one (Seth, 2026-12-15): blocks
+#: butt with a black eighth of a row between them, weighted blocks with a
+#: quarter. The pill forms keep a blank row: a glyph seam stops at a cap.
+COLUMN_SEAMS = {
+    ColumnForm.BLOCKS: UprightSeam.LOWER_ONE_EIGHTH,
+    ColumnForm.WEIGHTED: UprightSeam.LOWER_ONE_QUARTER,
+}
 
 #: Seam glyphs whose ink hugs the START of the cell -- its top edge in an
 #: upright stem, its left edge in a lying one. They are drawn in the cell after

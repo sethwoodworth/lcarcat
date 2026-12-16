@@ -278,6 +278,282 @@ class RailBlockTest(unittest.TestCase):
                          "a plain stem is continuous with the elbows above and below")
 
 
+class ButtonColumnTest(unittest.TestCase):
+    """Button columns, A1-A4 (lcarcat-466): one stack, four forms."""
+
+    WIDTH, HEIGHT = 12, 13
+
+    def _painter(self, images=False, height=None):
+        import io
+        import tempfile
+        from pathlib import Path
+
+        from dashboard.assets import AssetLibrary, CellSize
+        from dashboard.canvas import Canvas
+        from dashboard.images import ImageTransmitter
+        from dashboard.segments import Painter
+
+        canvas = Canvas(self.WIDTH, height or self.HEIGHT)
+        cache = Path(tempfile.mkdtemp(prefix="lcarcat-column-test-"))
+        return Painter(canvas, AssetLibrary(CellSize(19, 38), cache_dir=cache),
+                       ImageTransmitter(io.StringIO()), images_enabled=images)
+
+    def _runs(self, painter, x):
+        """Each segment down column ``x``: (first row, height, colour)."""
+        from dashboard.palette import CANVAS
+
+        runs = []
+        for y in range(painter.canvas.rows):
+            colour = painter.canvas.cell(x, y).background
+            if colour == CANVAS:
+                continue
+            if runs and runs[-1][2] == colour and runs[-1][0] + runs[-1][1] == y:
+                runs[-1] = (runs[-1][0], runs[-1][1] + 1, colour)
+            else:
+                runs.append((y, 1, colour))
+        return runs
+
+    def test_a_pill_that_does_not_fit_whole_is_dropped(self):
+        from dashboard.palette import GOLD, LILAC, SKY
+        from dashboard.segments import draw_pill_stack
+
+        # Two-row pills a row apart: rows 0-1 and 3-4 fit in 6; a third would
+        # need rows 6-7, and a pill cut to one row has lost a cap's worth.
+        painter = self._painter(height=6)
+        used = draw_pill_stack(painter, Rect(0, 0, self.WIDTH, 6),
+                               (("A", GOLD), ("B", LILAC), ("C", SKY)))
+        self.assertEqual(used, 5)
+        self.assertEqual(self._runs(painter, self.WIDTH // 2),
+                         [(0, 2, GOLD), (3, 2, LILAC)])
+
+    def test_the_pill_form_drops_rather_than_clips_too(self):
+        from dashboard.palette import accent
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        # Gapped at both ends: pills at rows 1-2, 4-5, 7-8, 10-11; a fifth
+        # would end on row 14 of 13.
+        painter = self._painter()
+        blocks = tuple(RailBlock("P%d" % i) for i in range(5))
+        drawn = draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                                   blocks, ColumnForm.PILLS, rows=2)
+        self.assertEqual(drawn, 4)
+        self.assertEqual(self._runs(painter, self.WIDTH // 2),
+                         [(1 + 3 * i, 2, accent(i)) for i in range(4)])
+
+    def test_without_a_seam_blocks_are_gapped_at_both_ends(self):
+        from dashboard.palette import accent
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        painter = self._painter()
+        blocks = tuple(RailBlock("0%d" % i) for i in range(6))
+        drawn = draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                                   blocks, ColumnForm.BLOCKS, seam=None)
+        self.assertEqual(drawn, 4, "rows 1-2, 4-5, 7-8, 10-11; 13-14 is off")
+        self.assertEqual(self._runs(painter, 0),
+                         [(1 + 3 * i, 2, accent(i)) for i in range(4)])
+        # Labelled bottom-right, one column in, in canvas colour.
+        self.assertEqual(painter.canvas.cell(self.WIDTH - 2, 2).char, "0")
+        self.assertEqual(painter.canvas.cell(self.WIDTH - 3, 2).char, "0")
+
+    def test_weighted_heights_follow_the_weights_and_every_block_shows(self):
+        from dashboard.palette import accent
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        painter = self._painter()
+        blocks = (RailBlock("JIRA", weight=6), RailBlock(weight=1),
+                  RailBlock("PRS", weight=3))
+        drawn = draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                                   blocks, ColumnForm.WEIGHTED, seam=None)
+        self.assertEqual(drawn, 3)
+        # 13 rows less four gaps leaves 9: a row each, then 6 shared 6:1:3
+        # -> 3, 0, 1, the two spare rows to the heaviest. Without the floor
+        # the light block's share rounds to nothing and it vanishes.
+        self.assertEqual(self._runs(painter, self.WIDTH - 1),
+                         [(1, 5, accent(0)), (7, 1, accent(1)),
+                          (9, 3, accent(2))])
+
+    def test_half_pills_stand_against_a_spine_across_a_gap(self):
+        from dashboard.palette import CANVAS, ORANGE, accent
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        painter = self._painter()
+        blocks = (RailBlock("MAIN"), RailBlock("AUX"))
+        drawn = draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                                   blocks, ColumnForm.HALF_PILLS, color=ORANGE)
+        self.assertEqual(drawn, 2)
+        # Butted by default: rows 0-1 and 2-3, the spine alongside both.
+        self.assertEqual(self._runs(painter, 0), [(0, 4, ORANGE)],
+                         "the spine runs from the first block to the last")
+        self.assertEqual(self._runs(painter, 1), [], "a seam column")
+        self.assertEqual(self._runs(painter, 2),
+                         [(0, 2, accent(0)), (2, 2, accent(1))])
+        # The label ends two bar columns before the cap (rule 6).
+        cap = painter.assets.cap_columns(2)
+        last = self.WIDTH - cap - 2 - 1
+        self.assertEqual(painter.canvas.cell(last, 1).char, "N")
+        self.assertEqual(painter.canvas.cell(last + 1, 1).background, accent(0))
+        self.assertEqual(painter.canvas.cell(last + 1, 1).char.strip(), "")
+        self.assertNotEqual(painter.canvas.cell(2, 1).background, CANVAS)
+
+    def test_a_block_with_an_action_is_clickable(self):
+        from dashboard.interaction import on_click
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        for form in ColumnForm:
+            clicked = []
+            painter = self._painter()
+            blocks = (RailBlock("A", action=on_click(lambda: clicked.append(1))),
+                      RailBlock("B"))
+            draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                               blocks, form, seam=None, gap=1)
+            region = painter.hits.at(self.WIDTH // 2, 1)
+            self.assertIsNotNone(region, form)
+            self.assertEqual(region.label, "A", form)
+            self.assertIsNone(painter.hits.at(self.WIDTH // 2, 0), form)
+
+    def test_the_foot_rounds_only_the_last_blocks_outer_corner(self):
+        from PIL import Image
+
+        from dashboard.palette import CANVAS
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        painter = self._painter(images=True)
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           (RailBlock(weight=1), RailBlock("LAST", weight=1)),
+                           ColumnForm.WEIGHTED)
+        columns = painter.assets.cap_columns(2)
+        bottom = self.HEIGHT - 1   # butted by default: no end gap
+        for x in range(columns):
+            self.assertEqual(painter.canvas.cell(x, bottom).background, CANVAS,
+                             "image cells are black under the curve")
+        self.assertNotEqual(painter.canvas.cell(columns, bottom).background,
+                            CANVAS)
+        foot = painter.assets.foot(painter.canvas.cell(columns, bottom).background,
+                                   columns=columns)
+        image = Image.open(foot.path).convert("RGBA")
+        width, height = image.size
+        self.assertEqual((width, height), (columns * 19, 38))
+        self.assertEqual(image.getpixel((0, height - 1))[3], 0,
+                         "the outer bottom corner is cut away")
+        self.assertEqual(image.getpixel((width - 1, height - 1))[3], 255)
+        self.assertEqual(image.getpixel((0, 0))[3], 255,
+                         "the top edge meets the block above it square")
+
+    def test_gap_zero_butts_the_blocks(self):
+        from dashboard.palette import accent
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        for form, x in ((ColumnForm.BLOCKS, 0), (ColumnForm.HALF_PILLS, 2)):
+            painter = self._painter()
+            drawn = draw_button_column(
+                painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                tuple(RailBlock("B%d" % i) for i in range(8)), form, gap=0,
+                seam=None)
+            self.assertEqual(drawn, 6, form)
+            self.assertEqual(self._runs(painter, x),
+                             [(2 * i, 2, accent(i)) for i in range(6)], form)
+
+    def test_a_seam_glyph_replaces_the_gap_row_and_spares_the_labels(self):
+        from dashboard.palette import CANVAS, accent
+        from dashboard.segments import (ColumnForm, RailBlock, UprightSeam,
+                                        draw_button_column)
+
+        painter = self._painter()
+        blocks = (RailBlock("TOP", weight=1), RailBlock("LOW", weight=1))
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           blocks, ColumnForm.WEIGHTED,
+                           seam=UprightSeam.LOWER_ONE_EIGHTH)
+        runs = self._runs(painter, self.WIDTH - 1)
+        self.assertEqual([run[2] for run in runs], [accent(0), accent(1)])
+        self.assertEqual(runs[0][0] + runs[0][1], runs[1][0], "butted")
+        # Lower 1/8 under the top block is upper 1/8 over the next one: the
+        # same band on the same boundary, clear of the top block's label row.
+        boundary = painter.canvas.cell(0, runs[1][0])
+        self.assertEqual(boundary.char, "▔")
+        self.assertEqual(boundary.foreground, CANVAS)
+        label_row = runs[0][0] + runs[0][1] - 1
+        self.assertEqual(painter.canvas.cell(self.WIDTH - 2, label_row).char, "P")
+
+    def test_the_default_seams_an_eighth_for_blocks_a_quarter_weighted(self):
+        from dashboard.palette import CANVAS, accent
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        painter = self._painter()
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           (RailBlock("A"), RailBlock("B")), ColumnForm.BLOCKS)
+        cell = painter.canvas.cell(0, 2)
+        self.assertEqual((cell.char, cell.foreground, cell.background),
+                         ("\u2594", CANVAS, accent(1)),
+                         "butted from row 0; upper 1/8 atop the second block")
+
+        painter = self._painter()
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           (RailBlock("A", weight=1), RailBlock("B", weight=1)),
+                           ColumnForm.WEIGHTED)
+        # 13 rows butted, shared 1:1 -> 7 and 6; the second starts on row 7.
+        cell = painter.canvas.cell(0, 7)
+        self.assertEqual((cell.char, cell.foreground, cell.background),
+                         ("\u2586", accent(1), CANVAS),
+                         "a quarter at the top, drawn inverted")
+
+    def test_a_top_seam_with_no_upper_glyph_is_drawn_inverted(self):
+        from dashboard.palette import CANVAS, accent
+        from dashboard.segments import (ColumnForm, RailBlock, UprightSeam,
+                                        draw_button_column)
+
+        painter = self._painter()
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           (RailBlock("TOP"), RailBlock("LOW")),
+                           ColumnForm.BLOCKS, seam=UprightSeam.LOWER_ONE_QUARTER)
+        # No upper-quarter glyph exists: lower three quarters in the block's
+        # colour on black leaves a black quarter at the top of row 2.
+        cell = painter.canvas.cell(0, 2)
+        self.assertEqual(cell.char, "▆")
+        self.assertEqual((cell.foreground, cell.background), (accent(1), CANVAS))
+        self.assertEqual(painter.canvas.cell(self.WIDTH - 2, 1).char, "P",
+                         "the label keeps its bottom row")
+
+    def test_a_bottom_seam_lifts_the_label_out_of_its_row(self):
+        from dashboard.segments import (ColumnForm, RailBlock, UprightSeam,
+                                        draw_button_column)
+
+        painter = self._painter()
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           (RailBlock("TOP", weight=1), RailBlock(weight=1)),
+                           ColumnForm.BLOCKS, seam=UprightSeam.LOWER_ONE_QUARTER,
+                           seam_at_top=False)
+        # Butted 2-row blocks from row 0: the seam takes the top block's
+        # bottom row whole, and the label moves up to row 0.
+        self.assertEqual([painter.canvas.cell(x, 1).char
+                          for x in range(self.WIDTH)], ["\u2582"] * self.WIDTH)
+        self.assertEqual(painter.canvas.cell(self.WIDTH - 2, 0).char, "P")
+
+    def test_three_row_pills_in_block_letters(self):
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        # NAV is 10 columns of three-row letters, between two 3-column caps.
+        self.WIDTH = 16
+        painter = self._painter(images=True, height=13)
+        drawn = draw_button_column(painter, Rect(0, 0, self.WIDTH, 13),
+                                   (RailBlock("NAV"), RailBlock("OPS"),
+                                    RailBlock("NAV")),
+                                   ColumnForm.PILLS, rows=3, label_blocks=True)
+        self.assertEqual(drawn, 3, "rows 1-3, 5-7, 9-11")
+        self.assertIsNotNone(painter.canvas.cell(self.WIDTH // 2, 1).image_id,
+                             "the label is an image")
+
+    def test_no_foot_without_images_rather_than_a_black_notch(self):
+        from dashboard.palette import CANVAS
+        from dashboard.segments import ColumnForm, RailBlock, draw_button_column
+
+        painter = self._painter(images=False)
+        draw_button_column(painter, Rect(0, 0, self.WIDTH, self.HEIGHT),
+                           (RailBlock(weight=1), RailBlock(weight=1)),
+                           ColumnForm.WEIGHTED)
+        self.assertNotEqual(painter.canvas.cell(0, self.HEIGHT - 2).background,
+                            CANVAS)
+
+
 class ChipSideTest(unittest.TestCase):
     """Chips pack against the cap side, and shed from the elbow side."""
 
@@ -1145,8 +1421,8 @@ class BenchTest(unittest.TestCase):
 
         frames = bench.build("frames")
         self.assertEqual(frames.navigation_names(),
-                         ["index", "frames", "seams", "pills", "joins", "data",
-                          "type"])
+                         ["index", "frames", "seams", "pills", "columns",
+                          "joins", "data", "type"])
         self.assertEqual(bench.build("moon").navigation_names()[:2],
                          ["index", "orrery"])
         self.assertEqual(bench.build("index").navigation_names(), ["index"])
@@ -1190,7 +1466,7 @@ class BenchTest(unittest.TestCase):
         class Key(str):
             code = None
 
-        self.assertTrue(dashboard.handle_key(Key("5")))
+        self.assertTrue(dashboard.handle_key(Key("6")))
         self.assertEqual(dashboard.layout.name, "joins")
         self.assertTrue(dashboard.handle_key(Key("1")))
         self.assertEqual(dashboard.layout.name, "index")

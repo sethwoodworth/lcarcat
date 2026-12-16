@@ -108,7 +108,7 @@ def asset_name(kind, color, cols, rows, cellw, cellh,
 
       {kind}-{orient}-{facing}-{color}[-background{hex}]-{cols}x{rows}cells-{cellw}x{cellh}pixels[-gap{n}].png
 
-    - kind    : swoop | elbow | cap | corner | hcap
+    - kind    : swoop | elbow | cap | corner | foot | hcap
     - orient  : top | bottom (vertical flip); round for the horizontal/round caps
     - facing  : left | right — which edge carries the stem (elbow/corner) or the round side (cap)
     - color   : 6-hex bar color, no '#'
@@ -215,6 +215,34 @@ def make_cap(path, color, rows, cellw, cellh, mirror=False):
         img = img.transpose(Image.FLIP_LEFT_RIGHT)
     save_atomic(img, path)
     return path, cols
+
+
+def make_foot(path, color, cols, rows, cellw, cellh, flip=False, mirror=False):
+    """A foot: the rounded outer corner on the last block of a column or spine.
+
+    A filled cols x rows rectangle with ONE corner rounded, at radius
+    min(width, height): top-left as drawn, bottom-left with flip, the right-hand
+    corners with mirror. Not an elbow with no bar: an elbow's radius follows its
+    thicker arm and it carries an inner fillet, and a block corner has neither.
+    The rest of the block is plain cells, so the image is only the corner's cells.
+    """
+    W, H = cols * cellw * SS, rows * cellh * SS
+    r = min(W, H)
+    img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    draw = ImageDraw.Draw(img)
+    if r < W:
+        draw.rectangle([r, 0, W - 1, H - 1], fill=color)   # right of the corner square
+    if r < H:
+        draw.rectangle([0, r, W - 1, H - 1], fill=color)   # below it
+    draw.pieslice([0, 0, 2 * r, 2 * r], 180, 270, fill=color)
+    # BOX, as for the elbow: the flat edges meet plain cells exactly.
+    img = img.resize((cols * cellw, rows * cellh), Image.BOX)
+    if flip:
+        img = img.transpose(Image.FLIP_TOP_BOTTOM)
+    if mirror:
+        img = img.transpose(Image.FLIP_LEFT_RIGHT)
+    save_atomic(img, path)
+    return path
 
 
 def make_hcap(path, color, cellw, cellh, side, gap_cols=0, bg=None, rows=1):

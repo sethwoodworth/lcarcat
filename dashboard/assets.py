@@ -230,6 +230,34 @@ class AssetLibrary:
 
         return self._cached(name, columns, rows, draw)
 
+    def foot(
+        self,
+        color: Color,
+        columns: int,
+        rows: int = 1,
+        orientation: str = "bottom",
+        facing: str = "left",
+    ) -> Asset:
+        """A block's rounded outer corner (a foot), ``columns`` x ``rows`` cells.
+
+        ``orientation`` is the end of the column it rounds; ``facing`` the side.
+        """
+        swoops = generator()
+        name = swoops.asset_name(
+            "foot", to_hex(color), columns, rows,
+            self.cell_size.width, self.cell_size.height,
+            orient=orientation, facing=facing,
+        )
+
+        def draw(path: Path) -> None:
+            swoops.make_foot(
+                str(path), swoops.hex_rgba(to_hex(color)), columns, rows,
+                self.cell_size.width, self.cell_size.height,
+                flip=(orientation == "bottom"), mirror=(facing == "right"),
+            )
+
+        return self._cached(name, columns, rows, draw)
+
     def block_text(
         self,
         text: str,

@@ -174,9 +174,21 @@ forming a frame's rail. Two forms:
 - **Half-pills on a spine**: flat against a 1-column spine, capped on the far
   side, labelled right-aligned before the cap.
 
-Seams, end seams and colour order follow the rail block rules. Block height may
-show a value, as `RailBlock.weight` does. A column that navigates follows the
-navigation-rail rules.
+Two more arrangements of the same stack:
+
+- **Pill stack**: free-standing pills, three rows tall, labels centred in
+  block letters.
+- **Weighted blocks**: block heights share the column by value, as
+  `RailBlock.weight` does, and the last block ends in a foot.
+
+Colour order follows the rail block rules. Blocks and weighted blocks butt
+together with a glyph seam at the top of each block (⅛ of a row for blocks, ¼
+for weighted), clear of the labels on the bottom row. Pills keep a whole blank
+row, because a glyph seam cannot cross a cap. Half-pills butt, with nothing
+between them. A column that navigates follows
+the navigation-rail rules. In code all four are
+`draw_button_column` with a `ColumnForm` (`docs/dashboard.md`, "Button
+columns").
 
 ### foot
 Only the last block of a spine or column is rounded, on its outer corner. It ends

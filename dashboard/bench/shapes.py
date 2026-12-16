@@ -1,4 +1,4 @@
-"""The SHAPES half of the bench: frames, seams, pills, joins, data, type.
+"""The SHAPES half of the bench: frames, seams, pills, columns, joins, data, type.
 
 Each page shows one family of the shape vocabulary, at the size the screen
 gives it. The drawing that used to live in ``dashboard/tools/*_demo.py`` is
@@ -14,10 +14,10 @@ from ..interaction import on_click
 from ..layouts import Placement, _rail_for
 from ..palette import (DIM_VIOLET, GOLD, LILAC, ORANGE, PERIWINKLE, SAGE, SKY,
                        TEXT, accent)
-from ..segments import (Chip, ChipStyle, LyingSeam, Painter, Panel, PanelStyle,
-                        Pill, RailBlock, UprightSeam, draw_bracket,
-                        draw_lying_bracket, draw_meter, draw_pill,
-                        draw_pill_grid, draw_rail, draw_sparkline)
+from ..segments import (Chip, ChipStyle, ColumnForm, LyingSeam, Painter, Panel,
+                        PanelStyle, Pill, RailBlock, UprightSeam, draw_bracket,
+                        draw_button_column, draw_lying_bracket, draw_meter,
+                        draw_pill, draw_pill_grid, draw_rail, draw_sparkline)
 from ..widgets import OrreryWidget, PlaceholderWidget, WidgetChrome
 from ..widgets.pill_cluster import CODE_NUMBERS
 from . import SHAPES, BenchPage
@@ -224,6 +224,96 @@ class PillsPage(ShapesPage):
                 Placement(self.column, column, style=PanelStyle.PLAIN)]
 
 
+# -- columns ----------------------------------------------------------------
+
+#: The gallery's labels (section A). The weighted column's labels carry its
+#: weights, so a block's height can be checked against the number on it.
+BLOCK_LABELS = (("01-4471", 1), ("02-1138", 1), ("03-2290", 1), ("04-7706", 1),
+                ("05-0042", 1), ("06-3315", 1), ("07-9921", 1), ("08-5160", 1),
+                ("09-2807", 1), ("10-6634", 1), ("11-0419", 1))
+#: Short enough for three-row block letters in the A2 column's width.
+PILL_LABELS = (("SENSORS", 1), ("COMMS", 1), ("NAV", 1), ("OPS", 1),
+               ("LIBRARY", 1), ("WARP", 1), ("HELM", 1))
+HALF_PILL_LABELS = (("MAIN", 1), ("AUX", 1), ("WARP", 1), ("IMPULSE", 1),
+                    ("THRUST", 1), ("RCS", 1), ("TRIM", 1), ("DOCK", 1),
+                    ("NAV", 1), ("SHIELD", 1), ("TRACTOR", 1))
+WEIGHTED_LABELS = (("JIRA 12", 12), ("", 3), ("PRS 7", 7), ("", 3),
+                   ("ALERTS 5", 5))
+
+#: Each sample: caption, form, labels, width, and options. Every form is
+#: shown on its defaults: blocks and weighted blocks butted with a seam at the
+#: top of each block, three-row pills in block letters, half-pills butted.
+COLUMN_SAMPLES = (
+    ("A1 BLOCKS", ColumnForm.BLOCKS, BLOCK_LABELS, 12, {}),
+    # SENSORS is 20 columns in three-row letters at 19x38-pixel cells and 22
+    # at the capture harness's 12x26, between two 3-column caps.
+    ("A2 PILLS", ColumnForm.PILLS, PILL_LABELS, 28, {}),
+    ("A3 HALF-PILLS", ColumnForm.HALF_PILLS, HALF_PILL_LABELS, 14, {}),
+    ("A4 WEIGHTED", ColumnForm.WEIGHTED, WEIGHTED_LABELS, 14, {}),
+)
+
+
+class ButtonColumns(Bench):
+    """The button column forms side by side. Clicking a block lights it.
+
+    Fixed-height forms drop what does not fit whole, so a short screen shows
+    fewer blocks; the caption under each says how many of how many.
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.lit: Set[str] = set()
+        self.last = ""
+
+    def toggle(self, key: str) -> None:
+        self.lit ^= {key}
+        self.last = key.split("/", 1)[1] or key.split("/", 1)[0]
+
+    def render(self, painter: Painter, rect: Rect) -> None:
+        rect = caption(painter, rect, "LAST CLICK  %s   LIT  %d"
+                       % (self.last or "NONE", len(self.lit)), ORANGE)
+        # Sections share the width in proportion to the columns they hold, so
+        # the spare width falls between columns rather than inside them.
+        sections = rect.split_horizontal(
+            *(float(sample[3]) for sample in COLUMN_SAMPLES), gap=2)
+        for section, (title, form, samples, width, options) in zip(
+                sections, COLUMN_SAMPLES):
+            if section.height < 4:
+                continue
+            area = caption(painter, section, title)
+            width = min(width, area.width)
+            column = Rect(area.x, area.y, width, area.height - 1)
+            blocks = []
+            for index, (label, weight) in enumerate(samples):
+                key = "%s/%s" % (title, label or index)
+                blocks.append(RailBlock(
+                    label, ORANGE if key in self.lit else None, weight,
+                    action=on_click(lambda key=key: self.toggle(key))))
+            drawn = draw_button_column(painter, column, blocks, form,
+                                       color=PERIWINKLE, **options)
+            painter.canvas.text(area.x, area.bottom - 1, "%d OF %d"
+                                % (drawn, len(blocks)), foreground=TEXT,
+                                max_width=area.width)
+
+
+class ColumnsPage(ShapesPage):
+    """Button columns (A1-A4): blocks, pills, half-pills on a spine, and
+    weighted blocks ending in a foot. Click a block to light it."""
+
+    name = "columns"
+    display_name = "COLUMNS"
+    rail_name = "COLUMNS"
+    description = "Button columns: blocks, pills, half-pills, weighted with a foot"
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.columns = ButtonColumns()
+        self.widgets = [self.columns]
+
+    def place(self, content: Rect) -> List[Placement]:
+        return [Placement(self.columns, content, style=PanelStyle.PLAIN)]
+
+
 # -- joins -------------------------------------------------------------------
 
 
@@ -428,4 +518,5 @@ class TypePage(ShapesPage):
                 Placement(self.ladder, ladder, style=PanelStyle.PLAIN)]
 
 
-PAGES = (FramesPage, SeamsPage, PillsPage, JoinsPage, DataPage, TypePage)
+PAGES = (FramesPage, SeamsPage, PillsPage, ColumnsPage, JoinsPage, DataPage,
+         TypePage)

@@ -126,6 +126,7 @@ columns precede every cap.
 | `draw_pill_grid` | free-standing `Pill`s in equal-width columns, filled row by row; each may carry a click action | cells + 2 images per pill |
 | `draw_bracket` | a thin bracket: a segmented stem turning inward through an elbow at each end | cells + 2 images |
 | `draw_lying_bracket` | the same bracket on its side, stubs pointing down (top) or up (bottom) | cells + 2 images |
+| `draw_button_column` | a free-standing stack of `RailBlock`s in one of four `ColumnForm`s (A1–A4); each block may carry a click action | cells; + caps (pills, half-pills); + a foot (weighted, half-pill spine) |
 
 Chip gaps follow `docs/lcars-design.md`: a colored chip carries a black column
 on **both** sides, a label chip takes the cap side with `[1 black][1 bar]`
@@ -150,6 +151,51 @@ blank at the right, so no pill is wider than its neighbours. A row that would
 not fit whole is dropped, as in `draw_pill_stack`. Rows are separated by one
 blank row. A glyph seam cannot replace that row: it stops at the caps, and
 touching caps make the pills read as joined.
+
+**Button columns.** `draw_button_column(painter, rect, blocks, form=...)`
+takes the same `RailBlock`s as a rail. `draw_rail`, `draw_pill_stack` and the
+column all place their segments with `_stack`. Colours run `ACCENT_SEQUENCE`
+unless a block names its own, and a block's `action` makes it clickable. The
+four forms:
+
+| `ColumnForm` | Gallery | Height | Between blocks | Shape |
+|--------------|---------|--------|----------------|-------|
+| `BLOCKS` | A1 | `rows` each (at least 2) | butted, ⅛-row seam at the top of each block | square-cornered cells, labelled bottom-right |
+| `PILLS` | A2 | `rows` each, 3 by default (at least 2) | a blank row | `draw_pill`, labels centred in pill-height block letters |
+| `HALF_PILLS` | A3 | `rows` each (at least 2) | butted | a 1-column spine (`color`), a gap column, then a `Bar` flat on the spine side and capped on the far side; label on the bottom row, two bar columns before the cap |
+| `WEIGHTED` | A4 | shared by `weight`, at least one row each | butted, ¼-row seam at the top of each block | blocks as A1, the last ending in a foot |
+
+The fixed-height forms drop a block that does not fit whole, as the pill stack
+does; the weighted form shows every block, with a one-row floor so a small
+value does not round away. `facing` is the outer side: the spine's side for
+half-pills, the foot's for weighted blocks, whose labels move to the other side.
+
+**Defaults.** The table's defaults are Seth's picks (2026-12-15): seams in
+`COLUMN_SEAMS`, and `rows`, `gap` and `label_blocks` per form in
+`COLUMN_DEFAULTS`. Every one can be overridden per call.
+
+**Seams.** `seam=UprightSeam.X` picks another thickness. By default
+(`seam_at_top=True`) the seam goes at the top of the block below each boundary,
+because a label sits on its block's bottom row. Unicode has top-inked blocks
+only for ½ (▀) and ⅛ (▔), which are drawn black on the block's colour (▁ is
+drawn as its mirror ▔). Any other thickness is drawn inverted: the
+complementary lower block in the block's colour on black (▆ for the ¼ seam),
+which leaves the same black band at the top of the cell. `seam_at_top=False`
+draws ▂ ▃ ▅ ▆ ▇ the plain way instead, black in the bottom row of the block
+above, and lifts that block's label a row clear of it; glyphs with a top-inked
+mirror look the same either way. The pill forms take no seam, because a glyph
+seam stops at a cap. `seam=None` spaces blocks and weighted blocks with `gap`
+blank rows instead, between them and at both ends; `gap=0` butts any form with
+nothing between. The spine and its half-pills always have one black column
+between them (`SPINE_GAP`).
+
+**The foot** is `AssetLibrary.foot`, drawn by `make_foot` in
+`generate/gen_swoops.py`: a rectangle with one corner rounded at radius
+min(width, height), one row tall and at most `cap_columns(2)` wide, so its curve
+matches a 2-row cap. It is not an elbow with no bar: an elbow's radius follows
+its thicker arm and it has an inner fillet (`lcarcat-2cc.9.5`). It is drawn
+only with images enabled; without them the corner stays square, because a
+placeholder cell is black and a black notch reads worse than a square corner.
 
 ## The key travels with the plot
 
@@ -505,6 +551,7 @@ dashboard/run.sh --bench frames     # one page
 | `frames` | left- and right-facing C-bracket panels; upright and lying bracket frames around the fixture moon |
 | `seams` | every block-element seam, upright (U+2580..U+2588) and lying (U+2588..U+2590) |
 | `pills` | pill clusters of four, three and two columns, clickable; one-row pills |
+| `columns` | button columns A1–A4 side by side, each on its defaults: blocks and weighted blocks (with a foot) butted with seams at the top, three-row pills in block letters, half-pills butted against a spine; click a block to light it, and each says how many of its blocks fit |
 | `joins` | the orrery and its key in one panel (GUIDES chip checks the centring); places held for E1 sweep and C3 wrist |
 | `data` | the quantized meter at five fills, a sparkline; places held for F1, C2, G1 |
 | `type` | block-letter and one-row bar titles, chips, rail labels, the `labels.ladder` short forms |
@@ -565,7 +612,8 @@ Building a planned page means replacing its `planned(...)` entry in `PAGES` with
 a class.
 
 **Rule for new shapes:** every lcarcat-2cc.9 shape gets a bench page or a section
-of one, as well as its first real user in a layout.
+of one, and that is its acceptance. A real user in a layout is welcome but not
+required (Seth, 2026-12-15).
 
 Capture a bench page with `bash test/captures/dashboard.sh bench/PAGE`, or a
 layout by name; `bench/index` is in the default set. Each screen is captured at
