@@ -197,6 +197,34 @@ its thicker arm and it has an inner fillet (`lcarcat-2cc.9.5`). It is drawn
 only with images enabled; without them the corner stays square, because a
 placeholder cell is black and a black notch reads worse than a square corner.
 
+**Progress pills.** `draw_progress_pill(painter, x, y, width, fraction, color,
+empty_color=DIM_VIOLET, end=FillEnd.X)` is F1: a capped track in
+`empty_color` holding a capped fill in `color`. It sits beside `draw_meter`
+and does not replace it, and the choice is made per meter, not globally. It
+draws the shape only; the caller writes labels and values. `fraction` is
+clamped as the meter clamps it. The fill moves in whole columns and never
+shows less than the cap pair, a dot at the left, so 0% still reads as a meter.
+It fills the track only at 100%, so 99% never looks full. Short of full it
+leaves the track room for its own cap (`progress_fill_columns`). A pill
+narrower than three caps and a column is not drawn.
+
+`FillEnd` is how the fill ends short of the track's end. `CAP` is the default
+(Seth, 2026-12-16); `GAP` and `SQUARE` stay as options but are off the bench:
+
+| `FillEnd` | Fill's end | Then |
+|-----------|------------|------|
+| `CAP` | a round cap, placed with `corner_color` behind its corners (`place_image(background=...)`) | the track, straight on |
+| `GAP` | a round cap | one black column, then the track |
+| `SQUARE` | cut square (the minimum fill stays a round dot) | one black column, then the track |
+
+**Colours.** The track is dim violet throughout, the fill's round end sitting
+on it (Seth, 2026-12-16). `empty_color` is the track's body, `end_color` its
+right cap and `corner_color` what shows behind the fill's round end; the last
+two default to `empty_color`, and a `CANVAS` end cap is not drawn. Black
+versions were tried and rejected: black behind the fill's cap, a black track
+with a dim end cap, and no track. The parameters remain for a caller that
+wants one. Colour is always the caller's.
+
 ## The key travels with the plot
 
 The orrery's legend used to be its own widget in its own panel, which put a
@@ -553,7 +581,7 @@ dashboard/run.sh --bench frames     # one page
 | `pills` | pill clusters of four, three and two columns, clickable; one-row pills |
 | `columns` | button columns A1–A4 side by side, each on its defaults: blocks and weighted blocks (with a foot) butted with seams at the top, three-row pills in block letters, half-pills butted against a spine; click a block to light it, and each says how many of its blocks fit |
 | `joins` | the orrery and its key in one panel (GUIDES chip checks the centring); places held for E1 sweep and C3 wrist |
-| `data` | the quantized meter at five fills, a sparkline; places held for F1, C2, G1 |
+| `data` | the quantized meter at five fills, a sparkline; the F1 progress pill on its defaults at 0, 5, 25, 50, 75 and 100%, a colour per row; places held for C2, G1 |
 | `type` | block-letter and one-row bar titles, chips, rail labels, the `labels.ladder` short forms |
 
 | Widget page | Large (left) | Down the right: the same small, then |

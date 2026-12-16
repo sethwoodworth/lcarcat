@@ -554,6 +554,122 @@ class ButtonColumnTest(unittest.TestCase):
                             CANVAS)
 
 
+class ProgressPillTest(unittest.TestCase):
+    """The progress pill, F1 (lcarcat-cjf): a capped fill on a capped track."""
+
+    WIDTH = 30
+
+    def _painter(self):
+        import io
+        import tempfile
+        from pathlib import Path
+
+        from dashboard.assets import AssetLibrary, CellSize
+        from dashboard.canvas import Canvas
+        from dashboard.images import ImageTransmitter
+        from dashboard.segments import Painter
+
+        cache = Path(tempfile.mkdtemp(prefix="lcarcat-progress-test-"))
+        return Painter(Canvas(self.WIDTH, 2),
+                       AssetLibrary(CellSize(19, 38), cache_dir=cache),
+                       ImageTransmitter(io.StringIO()), images_enabled=False)
+
+    def _cap(self, painter):
+        return painter.assets.cap_columns(2)
+
+    def test_fraction_is_clamped_and_never_below_the_cap_pair(self):
+        from dashboard.palette import GOLD
+        from dashboard.segments import FillEnd, draw_progress_pill
+
+        for end in FillEnd:
+            painter = self._painter()
+            cap = self._cap(painter)
+            self.assertEqual(draw_progress_pill(painter, 0, 0, self.WIDTH, -1,
+                                                GOLD, end=end), 2 * cap)
+            self.assertEqual(draw_progress_pill(painter, 0, 0, self.WIDTH, 0,
+                                                GOLD, end=end), 2 * cap)
+            self.assertEqual(draw_progress_pill(painter, 0, 0, self.WIDTH, 2,
+                                                GOLD, end=end), self.WIDTH)
+
+    def test_a_pill_without_room_for_a_body_is_not_drawn(self):
+        from dashboard.palette import CANVAS, GOLD
+        from dashboard.segments import draw_progress_pill
+
+        painter = self._painter()
+        width = 3 * self._cap(painter)
+        self.assertEqual(draw_progress_pill(painter, 0, 0, width, 0.5, GOLD), 0)
+        self.assertTrue(all(painter.canvas.cell(x, 0).background == CANVAS
+                            and painter.canvas.cell(x, 0).image_id is None
+                            for x in range(width)))
+
+    def test_a_round_cap_on_the_track_shows_the_track_behind_its_corners(self):
+        from dashboard.palette import DIM_VIOLET, GOLD
+        from dashboard.segments import FillEnd, draw_progress_pill
+
+        painter = self._painter()
+        cap = self._cap(painter)
+        fill = draw_progress_pill(painter, 0, 0, self.WIDTH, 0.5, GOLD,
+                                  end=FillEnd.CAP)
+        for row in range(2):
+            self.assertEqual(painter.canvas.cell(fill - 1, row).background,
+                             DIM_VIOLET)
+            self.assertIsNotNone(painter.canvas.cell(fill - cap, row).image_id)
+            # The track runs straight on from the fill.
+            self.assertEqual(painter.canvas.cell(fill, row).background,
+                             DIM_VIOLET)
+
+    def test_black_track_colours(self):
+        from dashboard.palette import CANVAS, DIM_VIOLET, GOLD
+        from dashboard.segments import draw_progress_pill
+
+        # Black behind the fill's cap, the track dim.
+        painter = self._painter()
+        fill = draw_progress_pill(painter, 0, 0, self.WIDTH, 0.5, GOLD,
+                                  corner_color=CANVAS)
+        self.assertEqual(painter.canvas.cell(fill - 1, 0).background, CANVAS)
+        self.assertEqual(painter.canvas.cell(fill, 0).background, DIM_VIOLET)
+        # No track at all: a black end cap is not drawn.
+        painter = self._painter()
+        draw_progress_pill(painter, 0, 0, self.WIDTH, 0.5, GOLD,
+                           empty_color=CANVAS, end_color=CANVAS)
+        self.assertIsNone(painter.canvas.cell(self.WIDTH - 1, 0).image_id)
+        # A black track with a dim end keeps its cap.
+        painter = self._painter()
+        draw_progress_pill(painter, 0, 0, self.WIDTH, 0.5, GOLD,
+                           empty_color=CANVAS, end_color=DIM_VIOLET)
+        self.assertIsNotNone(painter.canvas.cell(self.WIDTH - 1, 0).image_id)
+
+    def test_gap_and_square_ends_leave_one_black_column(self):
+        from dashboard.palette import CANVAS, DIM_VIOLET, GOLD
+        from dashboard.segments import FillEnd, draw_progress_pill
+
+        for end in (FillEnd.GAP, FillEnd.SQUARE):
+            painter = self._painter()
+            fill = draw_progress_pill(painter, 0, 0, self.WIDTH, 0.5, GOLD,
+                                      end=end)
+            gap = painter.canvas.cell(fill, 0)
+            self.assertEqual(gap.background, CANVAS, end)
+            self.assertIsNone(gap.image_id, end)
+            self.assertEqual(painter.canvas.cell(fill + 1, 0).background,
+                             DIM_VIOLET, end)
+        # Square: the fill's last column is a plain cell in the fill colour.
+        last = painter.canvas.cell(fill - 1, 1)
+        self.assertEqual(last.background, GOLD)
+        self.assertIsNone(last.image_id)
+
+    def test_a_fill_never_leaves_a_track_too_short_for_its_cap(self):
+        from dashboard.segments import FillEnd, progress_fill_columns
+
+        cap = 2
+        for end in (FillEnd.GAP, FillEnd.SQUARE):
+            for percent in range(101):
+                fill = progress_fill_columns(20, percent / 100, cap, end)
+                self.assertTrue(fill == 20 or 20 - fill - 1 >= cap,
+                                (end, percent, fill))
+            self.assertEqual(progress_fill_columns(20, 0.99, cap, end), 17)
+            self.assertEqual(progress_fill_columns(20, 1.0, cap, end), 20)
+
+
 class ChipSideTest(unittest.TestCase):
     """Chips pack against the cap side, and shed from the elbow side."""
 

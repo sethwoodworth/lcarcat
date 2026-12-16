@@ -12,12 +12,13 @@ from .. import labels
 from ..geometry import Rect
 from ..interaction import on_click
 from ..layouts import Placement, _rail_for
-from ..palette import (DIM_VIOLET, GOLD, LILAC, ORANGE, PERIWINKLE, SAGE, SKY,
-                       TEXT, accent)
-from ..segments import (Chip, ChipStyle, ColumnForm, LyingSeam, Painter, Panel,
-                        PanelStyle, Pill, RailBlock, UprightSeam, draw_bracket,
-                        draw_button_column, draw_lying_bracket, draw_meter,
-                        draw_pill, draw_pill_grid, draw_rail, draw_sparkline)
+from ..palette import (DIM_VIOLET, GOLD, LILAC, ORANGE, PERIWINKLE,
+                       SAGE, SKY, TEXT, accent)
+from ..segments import (Chip, ChipStyle, ColumnForm, LyingSeam, Painter,
+                        Panel, PanelStyle, Pill, RailBlock, UprightSeam,
+                        draw_bracket, draw_button_column, draw_lying_bracket,
+                        draw_meter, draw_pill, draw_pill_grid,
+                        draw_progress_pill, draw_rail, draw_sparkline)
 from ..widgets import OrreryWidget, PlaceholderWidget, WidgetChrome
 from ..widgets.pill_cluster import CODE_NUMBERS
 from . import SHAPES, BenchPage
@@ -422,32 +423,59 @@ def draw_data_samples(painter: Painter, rect: Rect) -> None:
         draw_sparkline(painter, meter_x + 1, y, meter_width, SPARK_SERIES, SKY)
 
 
+#: The progress pill (lcarcat-cjf) on its defaults, chosen by Seth 2026-12-16:
+#: the round end on a dim track. A row per fill; 5% is below the cap pair at
+#: every bench width, so it shows the cap pair alone, as 0% does.
+PROGRESS_FILLS = (0.0, 0.05, 0.25, 0.5, 0.75, 1.0)
+#: A colour per row, none repeated. Examples only: the caller picks the colour.
+PROGRESS_COLORS = (PERIWINKLE, GOLD, LILAC, SKY, SAGE, ORANGE)
+
+
+def draw_progress_samples(painter: Painter, rect: Rect) -> None:
+    """The progress pill at six fills, two rows tall a row apart."""
+    canvas = painter.canvas
+    label_width = 5
+    y = rect.y
+    for fraction, color in zip(PROGRESS_FILLS, PROGRESS_COLORS):
+        if y + 2 > rect.bottom:
+            return
+        canvas.text(rect.x, y + 1, "%3d%%" % round(fraction * 100),
+                    foreground=TEXT)
+        draw_progress_pill(painter, rect.x + label_width, y,
+                           rect.width - label_width, fraction, color)
+        y += 3
+
+
 class DataPage(ShapesPage):
-    """Readout shapes: the quantized meter and sparkline today, with places held
-    for the progress pill (F1), segmented bar (C2) and data cascade (G1)."""
+    """Readout shapes: the quantized meter and sparkline, the progress pill
+    (F1), and places held for the segmented bar (C2) and data
+    cascade (G1)."""
 
     name = "data"
     display_name = "DATA"
     rail_name = "DATA"
-    description = "Meters and sparkline; progress pill, segmented bar, cascade to come"
+    description = "Meters, sparkline, progress pills; segmented bar, cascade to come"
 
     def __init__(self) -> None:
         super().__init__()
         self.samples = DrawingPart(draw_data_samples, title="METERS",
                                    color=GOLD)
-        self.progress = PlaceholderWidget("F1 progress pill", "lcarcat-cjf")
+        self.progress = DrawingPart(draw_progress_samples,
+                                    title="PROGRESS PILLS", color=SAGE)
         self.segmented = PlaceholderWidget("C2 segmented bar", "lcarcat-2cc.9.2")
         self.cascade = PlaceholderWidget("G1 data cascade", "lcarcat-42a")
         self.widgets = [self.samples, self.progress, self.segmented,
                         self.cascade]
 
     def place(self, content: Rect) -> List[Placement]:
-        samples, pending = content.split_horizontal(0.55, 0.45, gap=3)
-        progress, segmented, cascade = pending.split_vertical(1.0, 1.0, 1.0)
+        left, progress = content.split_horizontal(0.45, 0.55, gap=3)
+        samples, pending = left.split_vertical(0.6, 0.4)
+        segmented, cascade = pending.split_vertical(1.0, 1.0)
         return [
             Placement(self.samples, samples, style=PanelStyle.HEADER,
                       color=GOLD),
-            Placement(self.progress, progress, style=PanelStyle.PLAIN),
+            Placement(self.progress, progress, style=PanelStyle.HEADER,
+                      color=SAGE),
             Placement(self.segmented, segmented, style=PanelStyle.PLAIN),
             Placement(self.cascade, cascade, style=PanelStyle.PLAIN),
         ]

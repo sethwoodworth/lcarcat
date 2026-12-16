@@ -33,7 +33,7 @@ from . import labels
 from .geometry import Rect
 from .images import ImageTransmitter
 from .interaction import Click, Handler, HitMap, on_click
-from .palette import CANVAS, TEXT, Color, accent
+from .palette import CANVAS, DIM_VIOLET, TEXT, Color, accent
 
 # A cap needs clear air before it or it reads as a blob stuck to the last chip.
 PRE_CAP_COLUMNS = 2
@@ -1432,6 +1432,115 @@ def draw_meter(
         start = x + index * stride
         painter.canvas.horizontal_run(
             start, y, segment, color if index < lit else empty_color)
+
+
+class FillEnd(Enum):
+    """How a progress pill's fill ends where it stops short of the track's end.
+
+    ``CAP`` is the default (Seth, 2026-12-16, lcarcat-cjf); the others are kept
+    as options.
+
+    ``CAP``     a round cap sitting on the track, the gallery's F1: the cap's
+                cut-out corners show the track colour, not black
+    ``GAP``     a round cap, then one black column before the track carries on
+    ``SQUARE``  cut square, then one black column; only the pill's two outer
+                ends are round
+    """
+
+    CAP = "cap"
+    GAP = "gap"
+    SQUARE = "square"
+
+
+def progress_fill_columns(width: int, fraction: float, cap_columns: int,
+                          end: FillEnd = FillEnd.CAP) -> int:
+    """How many columns of a ``width``-column progress pill the fill covers.
+
+    Whole columns, never fewer than the cap pair (the fill shows the cap pair
+    alone below that, at 0% included). Only a full reading fills the track: 99%
+    does not round up to a full pill. Short of full, the track left over must
+    still hold its own cap, after the black column the ``GAP`` and ``SQUARE``
+    ends leave; a fill that would leave less stops at the last that leaves it.
+    """
+    fraction = min(1.0, max(0.0, fraction))
+    if fraction >= 1.0:
+        return width
+    last = width - cap_columns - (0 if end is FillEnd.CAP else 1)
+    fill = min(int(round(width * fraction)), last)
+    return max(2 * cap_columns, fill)
+
+
+def draw_progress_pill(
+    painter: Painter,
+    x: int,
+    y: int,
+    width: int,
+    fraction: float,
+    color: Color,
+    empty_color: Color = DIM_VIOLET,
+    rows: int = PILL_ROWS,
+    end: FillEnd = FillEnd.CAP,
+    end_color: Optional[Color] = None,
+    corner_color: Optional[Color] = None,
+) -> int:
+    """A pill-capped track holding a pill-capped fill (F1). Returns the fill's
+    width in columns, or 0 when nothing was drawn.
+
+    Sits alongside :func:`draw_meter` and does not replace it. ``fraction`` is
+    clamped as the meter clamps it. The fill moves in whole columns; below the
+    cap pair's width it shows the cap pair alone, so even 0% reads as a meter
+    with a dot at its start. Labels and values are the caller's to write.
+
+    Colours: ``empty_color`` is the track's body,
+    ``end_color`` its right cap and ``corner_color`` what shows behind the
+    fill's round end (``FillEnd.CAP`` only); both default to ``empty_color``.
+    ``CANVAS`` anywhere is black, and a black track cap is not drawn.
+
+    ``width`` is the whole pill. One narrower than three caps and a column --
+    the smallest fill, a black column, and the track's own cap -- is not drawn
+    at all, as :func:`draw_pill` drops a pill with no body.
+    """
+    rows = max(PILL_ROWS, rows)
+    cap = painter.assets.cap_columns(rows)
+    if width < cap * 3 + 1:
+        return 0
+    canvas = painter.canvas
+    fill = progress_fill_columns(width, fraction, cap, end)
+    end_color = empty_color if end_color is None else end_color
+    corner_color = empty_color if corner_color is None else corner_color
+
+    def place_cap(column: int, cap_color: Color, facing: str,
+                  background: Optional[Color] = None) -> None:
+        asset = painter.assets.cap(cap_color, rows=rows, facing=facing)
+        canvas.place_image(column, y, painter.register(asset),
+                           asset.columns, asset.rows, background=background)
+
+    def run(start: int, stop: int, run_color: Color) -> None:
+        for row in range(rows):
+            canvas.horizontal_run(start, y + row, max(0, stop - start),
+                                  run_color)
+
+    right = x + width
+    fill_end = x + fill
+    # The fill: a left cap, then a body, then a round or square end. The cap
+    # pair alone (the smallest fill) is round under every end.
+    place_cap(x, color, "left")
+    round_end = end is not FillEnd.SQUARE or fill == 2 * cap or fill == width
+    if round_end:
+        run(x + cap, fill_end - cap, color)
+        behind = corner_color if end is FillEnd.CAP and fill < width else None
+        place_cap(fill_end - cap, color, "right", background=behind)
+    else:
+        run(x + cap, fill_end, color)
+
+    # The track, after the fill: straight on for CAP, past one black column
+    # otherwise. Its right cap ends the pill.
+    if fill < width:
+        track_start = fill_end if end is FillEnd.CAP else fill_end + 1
+        run(track_start, right - cap, empty_color)
+        if end_color != CANVAS:
+            place_cap(right - cap, end_color, "right")
+    return fill
 
 
 def draw_readout(

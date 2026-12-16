@@ -229,8 +229,11 @@ their rails and bars actually landed, never from where they were expected to be.
 ### progress pill
 A capped track in a dim colour holding a capped fill in an accent. The fill moves
 in whole columns. When it is shorter than a cap pair, it shows the cap pair
-alone. It sits alongside the segmented meter (`draw_meter`) and does not replace
-it. The segmented meter stays the default for a one-row reading.
+alone, a dot, even at 0%. The empty track is `DIM_VIOLET` by default. It sits
+alongside the segmented meter (`draw_meter`) and does not replace it. How the
+fill's round end sits on the track, its corners in the track colour. See
+`docs/dashboard.md`, "Progress pills". The segmented meter stays the default
+for a one-row reading.
 
 ### data cascade
 Columns of right-aligned numbers that change on the redraw tick. Most cells use
