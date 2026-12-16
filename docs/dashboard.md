@@ -567,13 +567,13 @@ a class.
 **Rule for new shapes:** every lcarcat-2cc.9 shape gets a bench page or a section
 of one, as well as its first real user in a layout.
 
-Capture a bench page with `bash test/captures/dashboard.sh bench/PAGE`.
-`bench/index` is included in the default set.
-
-To capture at a fixed size, add `--size COLUMNSxROWS`. The harness's default
-headless window is 1600x1000 px, which is about 123x38 cells. A `--size` larger
-than the window scrolls the frame, which looks like a layout bug but isn't. For
-120x40 and 181x57, launch with `LCARCAT_SWAY_SIZE=2400x1600` (200x60 cells).
+Capture a bench page with `bash test/captures/dashboard.sh bench/PAGE`, or a
+layout by name; `bench/index` is in the default set. Each screen is captured at
+both target sizes, as `NAME-120x40.png` and `NAME-181x57.png`, inside a
+2400x1600 px headless window (200x60 cells). That window size matters: the
+harness default, 1600x1000 px (about 123x38 cells), scrolls anything larger,
+which looks like a layout bug but isn't. `LCARCAT_SIZES="181x57"` captures one
+size; `LCARCAT_SIZES=native` captures at the window's own size.
 
 ## Iterating on a shape
 
